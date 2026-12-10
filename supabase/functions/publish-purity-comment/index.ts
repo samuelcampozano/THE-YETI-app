@@ -1,4 +1,5 @@
-import { callCommentModel, enforceAiRateLimit, errorResponse, hasAllLocales, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse, validUuid } from '../_shared/cerebras.ts'
+import { callCommentModel, errorResponse, hasAllLocales, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse, validUuid } from '../_shared/cerebras.ts'
+import { authServiceError, enforceAiQuota, estimateCerebrasCost, quotaResponseData, recordAiUsageTokens, requireAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
 
 const locales = ['es', 'en', 'fr', 'pt'] as const
@@ -42,6 +43,8 @@ async function readActContext(url: string, key: string, actId: string) {
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return preflightResponse(request)
+  const auth = await requireAuthenticatedUser(request)
+  if (!auth.ok) return auth.response
   if (request.method !== 'POST') return jsonResponse(request, { error: 'method_not_allowed' }, 405)
 
   let input: Record<string, unknown>
@@ -51,23 +54,20 @@ Deno.serve(async (request) => {
     input = parsed as Record<string, unknown>
   } catch { return jsonResponse(request, { error: 'invalid_request' }, 400) }
   const language = safeLanguage(input.sourceLang)
-  const authorName = typeof input.authorName === 'string' ? input.authorName.trim() : ''
-  const authorColor = typeof input.authorColor === 'string' ? input.authorColor.trim() : ''
   const body = typeof input.body === 'string' ? input.body.trim() : ''
   if (!isLanguage(input.sourceLang)) return jsonResponse(request, { error: 'invalid_language' }, 400)
   if (!validUuid(input.actId)) return jsonResponse(request, { error: 'invalid_post' }, 400)
   if (body.length < 2 || body.length > 280) return jsonResponse(request, { error: 'invalid_comment' }, 400)
-  if (authorName.length < 2 || authorName.length > 32 || !/^[\p{L}\p{N} _#.-]+$/u.test(authorName)) return jsonResponse(request, { error: 'invalid_author' }, 400)
-  if (!/^#[0-9a-f]{6}$/i.test(authorColor)) return jsonResponse(request, { error: 'invalid_author_color' }, 400)
-
-  const limited = await enforceAiRateLimit(request, language)
-  if (limited) return limited
 
   let config: ReturnType<typeof readSupabaseConfig>
   try { config = readSupabaseConfig() } catch { return errorResponse(request, language) }
   let context: { caption: string; location: string | null } | null
   try { context = await readActContext(config.url, config.serviceKey, input.actId) } catch { return errorResponse(request, language) }
   if (!context) return jsonResponse(request, { error: 'post_not_found', message: messageForLanguage(language, 'service') }, 404)
+
+  const quotaResult = await enforceAiQuota(request, auth.yeti.user.id, 'comment')
+  if (!quotaResult.ok) return quotaResult.response
+  const quota = quotaResult.quota
 
   const startedAt = performance.now()
   let result
@@ -95,6 +95,15 @@ Deno.serve(async (request) => {
     return errorResponse(request, language, 502)
   }
 
+  const usageRecorded = await recordAiUsageTokens(
+    quota.ledger_id,
+    result.usage.model,
+    result.usage.promptTokens,
+    result.usage.completionTokens,
+    estimateCerebrasCost(result.usage.model, result.usage.promptTokens, result.usage.completionTokens),
+  )
+  if (!usageRecorded) return authServiceError(request, language)
+
   const decision = result.value
   if (typeof decision.approved !== 'boolean'
     || typeof decision.rejection_reason !== 'string') {
@@ -102,7 +111,7 @@ Deno.serve(async (request) => {
   }
   if (!decision.approved) {
     const message = decision.rejection_reason.trim().slice(0, 180) || messageForLanguage(language, 'rejected')
-    return usageResponse(request, { error: 'rejected', message }, 422, result.usage)
+    return usageResponse(request, { error: 'rejected', message, remainingQuota: quotaResponseData(quota) }, 422, result.usage)
   }
   if (!validTranslations(decision.translations)) {
     return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)
@@ -119,8 +128,9 @@ Deno.serve(async (request) => {
     },
     body: JSON.stringify({
       act_id: input.actId,
-      author_name: authorName,
-      author_color: authorColor,
+      user_id: auth.yeti.user.id,
+      author_name: auth.yeti.profile.handle,
+      author_color: auth.yeti.profile.avatar_color,
       body,
       source_lang: language,
       translations,
@@ -130,5 +140,5 @@ Deno.serve(async (request) => {
   if (!response?.ok) return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)
   const rows = await response.json().catch(() => []) as Array<Record<string, unknown>>
   if (!rows[0]) return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)
-  return usageResponse(request, { comment: rows[0], latencyMs: Math.round(performance.now() - startedAt) }, 201, result.usage)
+  return usageResponse(request, { comment: rows[0], remainingQuota: quotaResponseData(quota), latencyMs: Math.round(performance.now() - startedAt) }, 201, result.usage)
 })

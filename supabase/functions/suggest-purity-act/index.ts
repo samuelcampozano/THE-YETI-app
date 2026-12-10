@@ -1,4 +1,5 @@
-import { callCerebrasStructured, decodeImageDataUri, enforceAiRateLimit, errorResponse, isLanguage, messageForLanguage, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
+import { callCerebrasStructured, decodeImageDataUri, errorResponse, isLanguage, messageForLanguage, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
+import { authServiceError, enforceAiQuota, estimateCerebrasCost, quotaResponseData, recordAiUsageTokens, requireAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
 
 const categories = ['clean_water', 'beach_street', 'zero_waste', 'good_deed'] as const
@@ -20,6 +21,8 @@ function languageName(language: string) {
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return preflightResponse(request)
+  const auth = await requireAuthenticatedUser(request)
+  if (!auth.ok) return auth.response
   if (request.method !== 'POST') return jsonResponse(request, { error: 'method_not_allowed' }, 405)
 
   let input: Record<string, unknown>
@@ -35,8 +38,9 @@ Deno.serve(async (request) => {
     return jsonResponse(request, { error: 'invalid_image', message: 'Choose a clear photo under 45 KB.' }, 400)
   }
 
-  const limited = await enforceAiRateLimit(request, language)
-  if (limited) return limited
+  const quotaResult = await enforceAiQuota(request, auth.yeti.user.id, 'suggest')
+  if (!quotaResult.ok) return quotaResult.response
+  const quota = quotaResult.quota
 
   const imageUrl = `data:${thumbnail.mimeType};base64,${(input.thumbnailBase64 as string).split(',')[1]}`
   const startedAt = performance.now()
@@ -66,6 +70,14 @@ Deno.serve(async (request) => {
         },
       ],
     })
+    const usageRecorded = await recordAiUsageTokens(
+      quota.ledger_id,
+      result.usage.model,
+      result.usage.promptTokens,
+      result.usage.completionTokens,
+      estimateCerebrasCost(result.usage.model, result.usage.promptTokens, result.usage.completionTokens),
+    )
+    if (!usageRecorded) return authServiceError(request, language)
     const suggestion = result.value
     if (typeof suggestion.approved !== 'boolean'
       || !categories.includes(suggestion.category)
@@ -82,6 +94,7 @@ Deno.serve(async (request) => {
       category: suggestion.category,
       suggestedCaption,
       rejectionReason,
+      remainingQuota: quotaResponseData(quota),
       latencyMs: Math.round(performance.now() - startedAt),
     }, 200, result.usage)
   } catch {

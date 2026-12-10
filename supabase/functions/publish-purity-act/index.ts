@@ -1,4 +1,5 @@
-import { callCerebrasStructured, decodeImageDataUri, enforceAiRateLimit, errorResponse, hasAllLocales, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
+import { callCerebrasStructured, decodeImageDataUri, errorResponse, hasAllLocales, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
+import { authServiceError, enforceAiQuota, estimateCerebrasCost, quotaResponseData, recordAiUsageTokens, requireAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
 
 const locales = ['es', 'en', 'fr', 'pt'] as const
@@ -68,6 +69,8 @@ async function removePhoto(url: string, key: string, path: string) {
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return preflightResponse(request)
+  const auth = await requireAuthenticatedUser(request)
+  if (!auth.ok) return auth.response
   if (request.method !== 'POST') return jsonResponse(request, { error: 'method_not_allowed' }, 405)
 
   let input: Record<string, unknown>
@@ -80,13 +83,9 @@ Deno.serve(async (request) => {
   const language = safeLanguage(input.sourceLang)
   const caption = typeof input.caption === 'string' ? input.caption.trim() : ''
   const location = typeof input.location === 'string' ? input.location.trim() : ''
-  const authorName = typeof input.authorName === 'string' ? input.authorName.trim() : ''
-  const authorColor = typeof input.authorColor === 'string' ? input.authorColor.trim() : ''
   const category = input.category
   if (!isLanguage(input.sourceLang)) return jsonResponse(request, { error: 'invalid_language' }, 400)
   if (caption.length < 3 || caption.length > 220 || location.length > 80) return jsonResponse(request, { error: 'invalid_content' }, 400)
-  if (authorName.length < 2 || authorName.length > 32 || !/^[\p{L}\p{N} _#.-]+$/u.test(authorName)) return jsonResponse(request, { error: 'invalid_author' }, 400)
-  if (!/^#[0-9a-f]{6}$/i.test(authorColor)) return jsonResponse(request, { error: 'invalid_author_color' }, 400)
   if (typeof category !== 'string' || !categorySet.has(category)) return jsonResponse(request, { error: 'invalid_category' }, 400)
 
   const photo = decodeImageDataUri(input.imageBase64, 450 * 1024)
@@ -98,8 +97,9 @@ Deno.serve(async (request) => {
     return jsonResponse(request, { error: 'invalid_thumbnail' }, 400)
   }
 
-  const limited = await enforceAiRateLimit(request, language)
-  if (limited) return limited
+  const quotaResult = await enforceAiQuota(request, auth.yeti.user.id, 'post')
+  if (!quotaResult.ok) return quotaResult.response
+  const quota = quotaResult.quota
 
   let config: ReturnType<typeof readSupabaseConfig>
   try { config = readSupabaseConfig() } catch { return errorResponse(request, language) }
@@ -137,6 +137,15 @@ Deno.serve(async (request) => {
     return errorResponse(request, language, 502)
   }
 
+  const usageRecorded = await recordAiUsageTokens(
+    quota.ledger_id,
+    result.usage.model,
+    result.usage.promptTokens,
+    result.usage.completionTokens,
+    estimateCerebrasCost(result.usage.model, result.usage.promptTokens, result.usage.completionTokens),
+  )
+  if (!usageRecorded) return authServiceError(request, language)
+
   const decision = result.value
   if (typeof decision.approved !== 'boolean'
     || typeof decision.rejection_reason !== 'string') {
@@ -144,7 +153,7 @@ Deno.serve(async (request) => {
   }
   if (!decision.approved) {
     const message = decision.rejection_reason.trim().slice(0, 180) || messageForLanguage(language, 'rejected')
-    return usageResponse(request, { error: 'rejected', message }, 422, result.usage)
+    return usageResponse(request, { error: 'rejected', message, remainingQuota: quotaResponseData(quota) }, 422, result.usage)
   }
   if (typeof decision.resolved_category !== 'string'
     || !categorySet.has(decision.resolved_category)
@@ -186,8 +195,9 @@ Deno.serve(async (request) => {
       },
       body: JSON.stringify({
         id: actId,
-        author_name: authorName,
-        author_color: authorColor,
+        user_id: auth.yeti.user.id,
+        author_name: auth.yeti.profile.handle,
+        author_color: auth.yeti.profile.avatar_color,
         category: decision.resolved_category,
         caption,
         location: location || null,
@@ -204,7 +214,7 @@ Deno.serve(async (request) => {
     const rows = await insertResponse.json() as Array<Record<string, unknown>>
     const act = rows[0]
     if (!act) throw new Error('Act insert returned no row.')
-    return usageResponse(request, { act, latencyMs: Math.round(performance.now() - startedAt) }, 201, result.usage)
+    return usageResponse(request, { act, remainingQuota: quotaResponseData(quota), latencyMs: Math.round(performance.now() - startedAt) }, 201, result.usage)
   } catch {
     await removePhoto(config.url, config.serviceKey, storagePath)
     return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)
