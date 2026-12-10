@@ -10,6 +10,8 @@ const repository = 'THE-YETI-app'
 const siteUrl = `https://${owner}.github.io/${repository}/`
 const pollIntervalMs = 8000
 const maxWaitMs = Number(process.env.YETIPURE_PAGES_TIMEOUT_MS ?? 360_000)
+const githubRetryLimit = 3
+const githubRetryBaseMs = 350
 
 function parseEnv(source) {
   const values = new Map()
@@ -47,22 +49,34 @@ class GitHubApiError extends Error {
 }
 
 async function github(path, { method = 'GET', body, allowStatuses = [] } = {}) {
-  const response = await fetch(`${apiBase}${path}`, {
-    method,
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${githubToken}`,
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (!response.ok && !allowStatuses.includes(response.status)) throw new GitHubApiError(response.status, method, path)
-  if (response.status === 204 || response.status === 404 || allowStatuses.includes(response.status)) return { status: response.status, data: null }
-  const text = await response.text()
-  if (!text) return { status: response.status, data: null }
-  try { return { status: response.status, data: JSON.parse(text) } } catch { return { status: response.status, data: null } }
+  for (let attempt = 0; attempt <= githubRetryLimit; attempt += 1) {
+    try {
+      const response = await fetch(`${apiBase}${path}`, {
+        method,
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${githubToken}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal: AbortSignal.timeout(30_000),
+      })
+      if (response.status >= 500 && attempt < githubRetryLimit) {
+        await sleep(githubRetryBaseMs * (2 ** attempt))
+        continue
+      }
+      if (!response.ok && !allowStatuses.includes(response.status)) throw new GitHubApiError(response.status, method, path)
+      if (response.status === 204 || response.status === 404 || allowStatuses.includes(response.status)) return { status: response.status, data: null }
+      const text = await response.text()
+      if (!text) return { status: response.status, data: null }
+      try { return { status: response.status, data: JSON.parse(text) } } catch { return { status: response.status, data: null } }
+    } catch (error) {
+      if (error instanceof GitHubApiError || attempt === githubRetryLimit) throw error
+      await sleep(githubRetryBaseMs * (2 ** attempt))
+    }
+  }
+  throw new GitHubApiError(0, method, path)
 }
 
 async function setRepositoryVariable(name, value) {
@@ -70,8 +84,11 @@ async function setRepositoryVariable(name, value) {
   const existing = await github(`${base}/${name}`, { allowStatuses: [404] })
   if (existing.status === 404) {
     const created = await github(base, { method: 'POST', body: { name, value }, allowStatuses: [422] })
-    if (created.status === 422) await github(`${base}/${name}`, { method: 'PATCH', body: { name, value } })
-  } else {
+    if (created.status === 422) {
+      const refreshed = await github(`${base}/${name}`)
+      if (refreshed.data?.value !== value) await github(`${base}/${name}`, { method: 'PATCH', body: { name, value } })
+    }
+  } else if (existing.data?.value !== value) {
     await github(`${base}/${name}`, { method: 'PATCH', body: { name, value } })
   }
 }

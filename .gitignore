@@ -5,6 +5,7 @@ node_modules
 dist
 .vercel
 .supabase
+supabase/.temp/
 .agents
 .claude
 .codex
