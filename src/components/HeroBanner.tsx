@@ -1,0 +1,31 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { Plus, Snowflake, Sparkles } from 'lucide-react'
+import { useLanguage } from '../i18n/LanguageContext'
+import YetiMascot from './YetiMascot'
+
+type Props = { acts: number; verifications: number; onPost: () => void }
+
+function RollingNumber({ value }: { value: number }) {
+  const reduced = useReducedMotion()
+  return <AnimatePresence mode="popLayout" initial={false}><motion.strong key={value} initial={reduced ? false : { y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={reduced ? undefined : { y: -10, opacity: 0 }} transition={{ type: 'spring', stiffness: 360, damping: 28 }}>{value.toLocaleString()}</motion.strong></AnimatePresence>
+}
+
+export default function HeroBanner({ acts, verifications, onPost }: Props) {
+  const { t } = useLanguage()
+  return (
+    <section className="hero-banner" aria-labelledby="hero-title">
+      <div className="hero-copy">
+        <div className="hero-eyebrow"><Sparkles size={14} />{t('globalPurity')}</div>
+        <h1 id="hero-title" className="hero-title">{t('hero.title')}</h1>
+        <div className="hero-stats" aria-live="polite">
+          <div className="hero-stat"><RollingNumber value={acts} /><span>{t('acts')}</span></div>
+          <span className="hero-divider" />
+          <div className="hero-stat"><RollingNumber value={verifications} /><span>{t('verifications')}</span></div>
+        </div>
+        <button type="button" className="primary-button hero-cta" onClick={onPost}><Plus size={18} strokeWidth={3} />{t('postPurity')}</button>
+      </div>
+      <div className="hero-mascot"><YetiMascot state="idle" label={t('yetiMascot')} /></div>
+      <div className="hero-orbit" aria-hidden="true"><Snowflake size={17} /><Snowflake size={12} /></div>
+    </section>
+  )
+}
