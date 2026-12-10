@@ -1,4 +1,4 @@
-import { Plus, Snowflake } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 
 type Props = { onPost: () => void }
@@ -8,7 +8,7 @@ export default function Navbar({ onPost }: Props) {
   return (
     <header className="navbar">
       <a href="#top" className="brand-lockup" aria-label={t('brand')}>
-        <span className="brand-mark"><Snowflake size={24} strokeWidth={2.6} color="#0EA5E9" /></span>
+        <span className="brand-mark"><img src="./yeti-logo.png" alt="" width="42" height="42" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 15 }} /></span>
         <span>YetiPure</span>
       </a>
       <div className="nav-actions">

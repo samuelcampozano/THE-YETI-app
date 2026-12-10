@@ -15,7 +15,7 @@ export default function HeroBanner({ acts, verifications, onPost }: Props) {
   return (
     <section className="hero-banner" aria-labelledby="hero-title">
       <div className="hero-copy">
-        <div className="hero-eyebrow"><Sparkles size={14} />{t('globalPurity')}</div>
+        <div className="hero-eyebrow"><img src="./yeti-logo.png" alt="" width="24" height="24" style={{ width: 24, height: 24, objectFit: 'cover', borderRadius: 8 }} /><Sparkles size={14} />{t('globalPurity')}</div>
         <h1 id="hero-title" className="hero-title">{t('hero.title')}</h1>
         <div className="hero-stats" aria-live="polite">
           <div className="hero-stat"><RollingNumber value={acts} /><span>{t('acts')}</span></div>
