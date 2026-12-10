@@ -16,6 +16,8 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` to c
 
 The app uses Supabase Database for purity acts and counts, Storage for photos, and Realtime for fresh posts and verification counts. Apply [`supabase/schema.sql`](supabase/schema.sql) to a project. The provisioner creates a separate `yetipure-live` project and never modifies older projects.
 
+New posts and comments pass through Supabase Edge Functions for content review, four-language translations, and localized impact badges. Photo suggestions use a separate thumbnail-only request. Postgres enforces a six-request-per-minute AI limit per hashed client IP, and public direct inserts are blocked. See [`docs/CEREBRAS_CASE_STUDY.md`](docs/CEREBRAS_CASE_STUDY.md) for the architecture, measured latency, token usage, and cost calculations.
+
 ## Docker
 
 ```sh
