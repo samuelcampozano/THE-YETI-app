@@ -1,0 +1,212 @@
+import { callCerebrasStructured, decodeImageDataUri, enforceAiRateLimit, errorResponse, hasAllLocales, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
+import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
+
+const locales = ['es', 'en', 'fr', 'pt'] as const
+const categories = ['clean_water', 'beach_street', 'zero_waste', 'good_deed'] as const
+const publishSchema = {
+  type: 'object',
+  properties: {
+    approved: { type: 'boolean' },
+    rejection_reason: { type: 'string' },
+    resolved_category: { type: 'string', enum: [...categories] },
+    translations: {
+      type: 'object',
+      properties: {
+        es: { type: 'string' },
+        en: { type: 'string' },
+        fr: { type: 'string' },
+        pt: { type: 'string' },
+      },
+      required: [...locales],
+      additionalProperties: false,
+    },
+    impact_badges: {
+      type: 'object',
+      properties: {
+        es: { type: 'string' },
+        en: { type: 'string' },
+        fr: { type: 'string' },
+        pt: { type: 'string' },
+      },
+      required: [...locales],
+      additionalProperties: false,
+    },
+  },
+  required: ['approved', 'rejection_reason', 'resolved_category', 'translations', 'impact_badges'],
+  additionalProperties: false,
+}
+
+const categorySet = new Set<string>(categories)
+
+function validTextMap(value: unknown, maxLength: number) {
+  return hasAllLocales(value) && locales.every((locale) => value[locale].trim().length <= maxLength)
+}
+
+async function uploadPhoto(url: string, key: string, path: string, bytes: Uint8Array) {
+  const response = await fetch(`${url}/storage/v1/object/purity-photos/${path}`, {
+    method: 'POST',
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'image/jpeg',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'x-upsert': 'false',
+    },
+    body: new Blob([new Uint8Array(bytes).buffer as ArrayBuffer], { type: 'image/jpeg' }),
+    signal: AbortSignal.timeout(12_000),
+  })
+  if (!response.ok) throw new Error('Storage upload failed.')
+}
+
+async function removePhoto(url: string, key: string, path: string) {
+  await fetch(`${url}/storage/v1/object/purity-photos/${path}`, {
+    method: 'DELETE',
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(4_000),
+  }).catch(() => undefined)
+}
+
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return preflightResponse(request)
+  if (request.method !== 'POST') return jsonResponse(request, { error: 'method_not_allowed' }, 405)
+
+  let input: Record<string, unknown>
+  try {
+    const parsed = await request.json()
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return jsonResponse(request, { error: 'invalid_request' }, 400)
+    input = parsed as Record<string, unknown>
+  } catch { return jsonResponse(request, { error: 'invalid_request' }, 400) }
+
+  const language = safeLanguage(input.sourceLang)
+  const caption = typeof input.caption === 'string' ? input.caption.trim() : ''
+  const location = typeof input.location === 'string' ? input.location.trim() : ''
+  const authorName = typeof input.authorName === 'string' ? input.authorName.trim() : ''
+  const authorColor = typeof input.authorColor === 'string' ? input.authorColor.trim() : ''
+  const category = input.category
+  if (!isLanguage(input.sourceLang)) return jsonResponse(request, { error: 'invalid_language' }, 400)
+  if (caption.length < 3 || caption.length > 220 || location.length > 80) return jsonResponse(request, { error: 'invalid_content' }, 400)
+  if (authorName.length < 2 || authorName.length > 32 || !/^[\p{L}\p{N} _#.-]+$/u.test(authorName)) return jsonResponse(request, { error: 'invalid_author' }, 400)
+  if (!/^#[0-9a-f]{6}$/i.test(authorColor)) return jsonResponse(request, { error: 'invalid_author_color' }, 400)
+  if (typeof category !== 'string' || !categorySet.has(category)) return jsonResponse(request, { error: 'invalid_category' }, 400)
+
+  const photo = decodeImageDataUri(input.imageBase64, 450 * 1024)
+  const thumbnail = decodeImageDataUri(input.thumbnailBase64, 120 * 1024)
+  if (!photo || photo.mimeType !== 'image/jpeg' || photo.bytes.length > 260 * 1024) {
+    return jsonResponse(request, { error: 'invalid_image', message: 'Choose a crisp photo under 260 KB.' }, 400)
+  }
+  if (!thumbnail || thumbnail.mimeType !== 'image/jpeg' || thumbnail.bytes.length > 45 * 1024) {
+    return jsonResponse(request, { error: 'invalid_thumbnail' }, 400)
+  }
+
+  const limited = await enforceAiRateLimit(request, language)
+  if (limited) return limited
+
+  let config: ReturnType<typeof readSupabaseConfig>
+  try { config = readSupabaseConfig() } catch { return errorResponse(request, language) }
+  const thumbnailDataUri = `data:image/jpeg;base64,${(input.thumbnailBase64 as string).split(',')[1]}`
+  const startedAt = performance.now()
+  let result
+  try {
+    result = await callCerebrasStructured<{
+      approved: boolean
+      rejection_reason: string
+      resolved_category: string
+      translations: Record<'es' | 'en' | 'fr' | 'pt', string>
+      impact_badges: Record<'es' | 'en' | 'fr' | 'pt', string>
+    }>({
+      model: 'qwen-3.8-27b',
+      reasoningEffort: 'none',
+      maxTokens: 480,
+      schemaName: 'verified_purity_act',
+      schema: publishSchema,
+      messages: [
+        {
+          role: 'system',
+          content: `You review user posts for a friendly environmental community. Approve visible, genuine clean-water care, beach or street cleanup, reusable items, recycling, composting, animal care, planting, and wholesome eco-friendly deeds. Reject NSFW content, screenshots, memes, violence, blank or unreadable images, gibberish, or unrelated scenes. Compare the photo with the user's caption and chosen category; reject claims contradicted by the evidence. Be conservative about measurable outcomes: never invent a precise count of items or impact not clearly supported by the photo and caption. If approved, choose the best category and translate the caption naturally into Spanish, English, French, and Portuguese, preserving Manta and other proper place names. Create one short tangible impact badge in each language (2 to 5 words). Keep the original source-language caption exactly in its matching translation. If rejected, write a short, kind reason in ${language}, leave other required fields safe and concise.`,
+        },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: JSON.stringify({ caption, location, selectedCategory: category, sourceLanguage: language }) },
+            { type: 'image_url', image_url: { url: thumbnailDataUri } },
+          ],
+        },
+      ],
+    })
+  } catch {
+    return errorResponse(request, language, 502)
+  }
+
+  const decision = result.value
+  if (typeof decision.approved !== 'boolean'
+    || typeof decision.rejection_reason !== 'string') {
+    return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)
+  }
+  if (!decision.approved) {
+    const message = decision.rejection_reason.trim().slice(0, 180) || messageForLanguage(language, 'rejected')
+    return usageResponse(request, { error: 'rejected', message }, 422, result.usage)
+  }
+  if (typeof decision.resolved_category !== 'string'
+    || !categorySet.has(decision.resolved_category)
+    || !validTextMap(decision.translations, 560)
+    || !validTextMap(decision.impact_badges, 80)) {
+    return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)
+  }
+
+  const translations = {
+    ...decision.translations,
+    [language]: caption,
+    locations: location ? Object.fromEntries(locales.map((locale) => [locale, location])) : {},
+  }
+  const impactBadges = Object.fromEntries(locales.map((locale) => [locale, decision.impact_badges[locale].trim().slice(0, 80)])) as Record<typeof locales[number], string>
+  if (locales.some((locale) => {
+    const words = impactBadges[locale].split(/\s+/).filter(Boolean)
+    return words.length < 2 || words.length > 5
+  })) {
+    return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)
+  }
+
+  const actId = crypto.randomUUID()
+  const storagePath = `acts/${actId}.jpg`
+  const imageUrl = `${config.url}/storage/v1/object/public/purity-photos/${storagePath}`
+  try {
+    await uploadPhoto(config.url, config.serviceKey, storagePath, photo.bytes)
+  } catch {
+    return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)
+  }
+
+  try {
+    const insertResponse = await fetch(`${config.url}/rest/v1/purity_acts`, {
+      method: 'POST',
+      headers: {
+        apikey: config.serviceKey,
+        Authorization: `Bearer ${config.serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify({
+        id: actId,
+        author_name: authorName,
+        author_color: authorColor,
+        category: decision.resolved_category,
+        caption,
+        location: location || null,
+        image_url: imageUrl,
+        upvotes: 0,
+        source_lang: language,
+        translations,
+        impact_badges: impactBadges,
+        ai_verified: true,
+      }),
+      signal: AbortSignal.timeout(8_000),
+    })
+    if (!insertResponse.ok) throw new Error('Act insert failed.')
+    const rows = await insertResponse.json() as Array<Record<string, unknown>>
+    const act = rows[0]
+    if (!act) throw new Error('Act insert returned no row.')
+    return usageResponse(request, { act, latencyMs: Math.round(performance.now() - startedAt) }, 201, result.usage)
+  } catch {
+    await removePhoto(config.url, config.serviceKey, storagePath)
+    return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)
+  }
+})
