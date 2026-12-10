@@ -1,0 +1,22 @@
+.feed-action-buttons{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.comments-toggle{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;font-size:12px;font-weight:700;color:#42718c}
+.comments-toggle[aria-expanded=true]{color:#087cad;background:#e9f8ff}
+.comments-panel{overflow:hidden;border-top:1px solid #e7f4fa;margin-top:10px;padding-top:12px}
+.comments-title{font:600 15px Fredoka,'Plus Jakarta Sans',sans-serif;color:#0c2d48;margin:0 0 9px}
+.comments-list{display:grid;gap:10px;max-height:250px;overflow:auto;padding:1px 2px 8px}
+.comment-item{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.comment-avatar{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;color:#0c5579;font-size:9px;font-weight:800}
+.comment-copy{flex:1;min-width:0}
+.comment-meta{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.comment-meta strong{font-size:10px;color:#204963}
+.comment-meta time{font-size:9px;color:#89a2b3}
+.comment-copy p{margin:2px 0 0;color:#385d75;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.comments-status{display:flex;align-items:center;gap:7px;margin:2px 0 8px;color:#6c8ba0;font-size:11px}
+.comments-error{margin:4px 0 8px;color:#bd4c5a;font-size:11px}
+.comments-spinner{animation:comments-spin .8s linear infinite}@keyframes comments-spin{to{transform:rotate(360deg)}}
+.comment-reply{display:flex;align-items:center;gap:7px;margin-top:5px}
+.comment-reply input{min-width:0;flex:1;height:36px;border:1px solid #c8e8f6;border-radius:999px;background:#f8fdff;padding:0 12px;color:#0c2d48;font-size:11px}
+.comment-reply input::placeholder{color:#88a5b7}
+.comment-reply button{height:36px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:999px;background:#0ea5e9;color:white;padding:0 11px;font-size:10px;font-weight:800;white-space:nowrap}
+.comment-reply button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:640px){.comments-toggle{padding:7px 9px}.comment-reply button{width:38px;padding:0}.comment-reply button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}

@@ -50,6 +50,12 @@ export const translations = {
       empty: 'Tu nombre puede estar aquí.',
       acts: '{{count}} actos',
     },
+    comments: {
+      button: 'Conversar', title: 'Lo que dicen', inputPlaceholder: 'Deja un mensaje bonito…',
+      send: 'Enviar', empty: 'Sé quien rompe el hielo.', loading: 'Cargando conversación…',
+      loadError: 'No pudimos cargar los mensajes.', sendError: 'No se pudo enviar. Prueba otra vez.',
+      open: 'Abrir comentarios', count: '{{count}} comentarios',
+    },
     composer: {
       title: 'Comparte un acto puro',
       subtitle: 'Un pequeño gesto puede mover montañas.',
@@ -129,6 +135,12 @@ export const translations = {
       points: 'purity points',
       empty: 'Your name could be up here.',
       acts: '{{count}} acts',
+    },
+    comments: {
+      button: 'Chat', title: 'The good word', inputPlaceholder: 'Leave a kind note…',
+      send: 'Send', empty: 'Break the ice with a kind word.', loading: 'Loading the conversation…',
+      loadError: 'Couldn’t load these messages.', sendError: 'Couldn’t send that. Try again.',
+      open: 'Open comments', count: '{{count}} comments',
     },
     composer: {
       title: 'Share a pure act',
@@ -210,6 +222,12 @@ export const translations = {
       empty: 'Votre nom pourrait être ici.',
       acts: '{{count}} gestes',
     },
+    comments: {
+      button: 'Échanger', title: 'Les bons mots', inputPlaceholder: 'Laissez un mot gentil…',
+      send: 'Envoyer', empty: 'À vous d’ouvrir la conversation.', loading: 'Chargement des messages…',
+      loadError: 'Impossible de charger les messages.', sendError: 'Envoi impossible. Réessayez.',
+      open: 'Ouvrir les commentaires', count: '{{count}} commentaires',
+    },
     composer: {
       title: 'Partagez un geste pur',
       subtitle: 'Un petit geste peut déplacer des montagnes.',
@@ -289,6 +307,12 @@ export const translations = {
       points: 'pontos de pureza',
       empty: 'Seu nome pode aparecer aqui.',
       acts: '{{count}} atos',
+    },
+    comments: {
+      button: 'Conversar', title: 'Palavras boas', inputPlaceholder: 'Deixe uma mensagem legal…',
+      send: 'Enviar', empty: 'Comece a conversa com carinho.', loading: 'Carregando a conversa…',
+      loadError: 'Não foi possível carregar as mensagens.', sendError: 'Não foi possível enviar. Tente de novo.',
+      open: 'Abrir comentários', count: '{{count}} comentários',
     },
     composer: {
       title: 'Compartilhe um ato puro',

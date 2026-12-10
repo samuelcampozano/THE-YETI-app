@@ -37,3 +37,12 @@ export interface Contributor {
   upvotes: number
   points: number
 }
+
+export interface PurityComment {
+  id: string
+  act_id: string
+  author_name: string
+  author_color: string
+  body: string
+  created_at: string
+}

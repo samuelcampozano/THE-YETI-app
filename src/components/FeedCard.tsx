@@ -1,8 +1,11 @@
-import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import confetti from 'canvas-confetti'
-import { MapPin, Snowflake } from 'lucide-react'
+import { MapPin, MessageCircle, Snowflake } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
+import { countPurityComments } from '../services/commentService'
+import CommentsPanel from './CommentsPanel'
+import './CommentsPanel.css'
 import type { Category } from './CategoryBar'
 
 export type FeedAct = {
@@ -31,8 +34,19 @@ export function relativeTime(date: string, t: (key: string, values?: Record<stri
 export default function FeedCard({ act, isUpvoted = false, onUpvote }: Props) {
   const { t } = useLanguage()
   const [loaded, setLoaded] = useState(false)
+  const [commentsOpen, setCommentsOpen] = useState(false)
+  const [commentCount, setCommentCount] = useState(0)
   const initials = act.author_name.slice(0, 1).toUpperCase()
   const canUpvote = !isUpvoted
+
+  useEffect(() => {
+    let active = true
+    void countPurityComments(act.id).then((count) => {
+      if (active) setCommentCount(count)
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [act.id])
+
   const handleUpvote = () => {
     if (!canUpvote) return
     onUpvote(act.id)
@@ -53,11 +67,25 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote }: Props) {
         <p className="feed-caption">{act.caption}</p>
         {act.location && <span className="feed-location"><MapPin size={12} />{act.location}</span>}
         <div className="feed-actions">
-          <button type="button" className={`soft-button pure-button ${isUpvoted ? 'selected' : ''}`} aria-pressed={isUpvoted} onClick={handleUpvote}>
-            <Snowflake size={15} fill={isUpvoted ? 'currentColor' : 'none'} />{isUpvoted ? t('pure') : t('stayPure')}
-          </button>
+          <div className="feed-action-buttons">
+            <button type="button" className={`soft-button pure-button ${isUpvoted ? 'selected' : ''}`} aria-pressed={isUpvoted} onClick={handleUpvote}>
+              <Snowflake size={15} fill={isUpvoted ? 'currentColor' : 'none'} />{isUpvoted ? t('pure') : t('stayPure')}
+            </button>
+            <button
+              type="button"
+              className="soft-button comments-toggle"
+              aria-expanded={commentsOpen}
+              aria-label={`${t('comments.open')}: ${commentCount}`}
+              onClick={() => setCommentsOpen((open) => !open)}
+            >
+              <MessageCircle size={14} />{t('comments.button')}<span>{commentCount}</span>
+            </button>
+          </div>
           <span className="pure-count"><Snowflake size={12} /> {act.upvotes.toLocaleString()}</span>
         </div>
+        <AnimatePresence initial={false}>
+          {commentsOpen && <CommentsPanel key={act.id} actId={act.id} onCountChange={setCommentCount} />}
+        </AnimatePresence>
       </div>
     </motion.article>
   )
