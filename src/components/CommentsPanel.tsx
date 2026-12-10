@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
-import { LoaderCircle, Send } from 'lucide-react'
+import { Languages, LoaderCircle, Send } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { getYetiIdentity } from '../lib/yetiIdentity'
 import { createPurityComment, fetchPurityComments, subscribeToPurityComments } from '../services/commentService'
@@ -9,6 +9,7 @@ import type { PurityComment } from '../types/purity'
 type Props = {
   actId: string
   onCountChange: (count: number) => void
+  onLiveComment?: () => void
 }
 
 function commentTime(date: string, t: (key: string, values?: Record<string, unknown>) => string) {
@@ -19,19 +20,40 @@ function commentTime(date: string, t: (key: string, values?: Record<string, unkn
   return hours < 24 ? t('hoursAgo', { count: hours }) : t('daysAgo', { count: Math.floor(hours / 24) })
 }
 
-export default function CommentsPanel({ actId, onCountChange }: Props) {
-  const { t } = useLanguage()
+function localeCount(values: Record<string, string> | null | undefined) {
+  return ['es', 'en', 'fr', 'pt'].filter((language) => Boolean(values?.[language]?.trim())).length
+}
+
+function mergeComment(current: PurityComment, incoming: PurityComment): PurityComment {
+  const currentTranslations = current.translations ?? {}
+  const incomingTranslations = incoming.translations ?? {}
+  const currentIsRicher = localeCount(currentTranslations) > localeCount(incomingTranslations)
+  const translations = currentIsRicher
+    ? { ...incomingTranslations, ...currentTranslations }
+    : { ...currentTranslations, ...incomingTranslations }
+  return { ...current, ...incoming, translations }
+}
+
+export default function CommentsPanel({ actId, onCountChange, onLiveComment }: Props) {
+  const { language, t } = useLanguage()
   const [comments, setComments] = useState<PurityComment[]>([])
   const [draft, setDraft] = useState('')
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  const [originalCommentIds, setOriginalCommentIds] = useState<Set<string>>(() => new Set())
   const commentsRef = useRef<PurityComment[]>([])
   const identityRef = useRef(getYetiIdentity())
+  const onLiveCommentRef = useRef(onLiveComment)
+
+  useEffect(() => { onLiveCommentRef.current = onLiveComment }, [onLiveComment])
 
   const addComment = useCallback((comment: PurityComment) => {
-    if (commentsRef.current.some((item) => item.id === comment.id)) return
-    const next = [...commentsRef.current, comment].sort((a, b) => a.created_at.localeCompare(b.created_at))
+    const existing = commentsRef.current.find((item) => item.id === comment.id)
+    const next = existing
+      ? commentsRef.current.map((item) => item.id === comment.id ? mergeComment(item, comment) : item)
+      : [...commentsRef.current, comment]
+    next.sort((a, b) => a.created_at.localeCompare(b.created_at))
     commentsRef.current = next
     setComments(next)
     onCountChange(next.length)
@@ -41,14 +63,21 @@ export default function CommentsPanel({ actId, onCountChange }: Props) {
     let active = true
     setLoading(true)
     const channel = subscribeToPurityComments(actId, (comment) => {
+      if (!active) return
+      addComment(comment)
+      if (comment.author_name !== identityRef.current.name) onLiveCommentRef.current?.()
+    }, (comment) => {
       if (active) addComment(comment)
     })
 
     void fetchPurityComments(actId).then((initial) => {
       if (!active) return
-      const initialIds = new Set(initial.map((comment) => comment.id))
-      const next = [...initial, ...commentsRef.current.filter((comment) => !initialIds.has(comment.id))]
-        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      const byId = new Map(initial.map((comment) => [comment.id, comment]))
+      for (const comment of commentsRef.current) {
+        const initialComment = byId.get(comment.id)
+        byId.set(comment.id, initialComment ? mergeComment(initialComment, comment) : comment)
+      }
+      const next = [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at))
       commentsRef.current = next
       setComments(next)
       onCountChange(next.length)
@@ -77,6 +106,7 @@ export default function CommentsPanel({ actId, onCountChange }: Props) {
         authorName: identityRef.current.name,
         authorColor: identityRef.current.color,
         body,
+        sourceLang: language,
       })
       addComment(comment)
       setDraft('')
@@ -101,7 +131,7 @@ export default function CommentsPanel({ actId, onCountChange }: Props) {
           {loading && <p className="comments-status"><LoaderCircle className="comments-spinner" size={14} />{t('comments.loading')}</p>}
           {!loading && comments.length === 0 && <p className="comments-status">{t('comments.empty')}</p>}
           {comments.map((comment) => (
-            <article className="comment-item" key={comment.id}>
+            <article className="comment-item" key={comment.id} data-comment-id={comment.id}>
               <span className="comment-avatar" style={{ background: comment.author_color }} aria-hidden="true">
                 {comment.author_name.slice(0, 1).toUpperCase()}
               </span>
@@ -110,7 +140,22 @@ export default function CommentsPanel({ actId, onCountChange }: Props) {
                   <strong>{comment.author_name}</strong>
                   <time dateTime={comment.created_at}>{commentTime(comment.created_at, t)}</time>
                 </div>
-                <p>{comment.body}</p>
+                {(() => {
+                  const sourceLanguage = comment.source_lang || 'es'
+                  const translatedBody = comment.translations?.[language]
+                  const canTranslate = Boolean(translatedBody && language !== sourceLanguage && translatedBody !== comment.body)
+                  const showOriginal = originalCommentIds.has(comment.id)
+                  const displayedBody = showOriginal ? comment.body : translatedBody || comment.body
+                  return <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5 }}>
+                    <motion.p key={`${language}-${showOriginal}-${displayedBody}`} initial={{ opacity: 0, y: 2 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .15 }} style={{ flex: 1 }}>{displayedBody}</motion.p>
+                    {canTranslate && <button className="content-language-toggle" type="button" aria-label={showOriginal ? t('translation.showTranslated') : t('translation.showOriginal')} title={showOriginal ? t('translation.showTranslated') : t('translation.showOriginal')} onClick={() => setOriginalCommentIds((current) => {
+                      const next = new Set(current)
+                      if (next.has(comment.id)) next.delete(comment.id)
+                      else next.add(comment.id)
+                      return next
+                    })} style={{ border: 0, background: 'transparent', color: '#6e91a9', padding: 3, flex: 'none' }}><Languages size={13} /></button>}
+                  </div>
+                })()}
               </div>
             </article>
           ))}

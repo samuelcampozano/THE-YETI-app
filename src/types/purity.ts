@@ -2,6 +2,10 @@ export const purityCategories = ['clean_water', 'beach_street', 'zero_waste', 'g
 
 export type PurityCategory = (typeof purityCategories)[number]
 
+export type Language = 'es' | 'en' | 'fr' | 'pt'
+export type LocaleTranslations = Partial<Record<Language, string>>
+export type ActTranslations = LocaleTranslations & { locations?: LocaleTranslations }
+
 export interface PurityAct {
   id: string
   author_name: string
@@ -14,6 +18,8 @@ export interface PurityAct {
   wallet_address: string | null
   walrus_blob_id: string | null
   sui_tx_digest: string | null
+  source_lang: Language
+  translations: ActTranslations | null
   created_at: string
 }
 
@@ -28,6 +34,8 @@ export interface PurityActInsert {
   wallet_address?: string | null
   walrus_blob_id?: string | null
   sui_tx_digest?: string | null
+  source_lang?: Language
+  translations?: ActTranslations
 }
 
 export interface Contributor {
@@ -44,5 +52,7 @@ export interface PurityComment {
   author_name: string
   author_color: string
   body: string
+  source_lang: Language
+  translations: LocaleTranslations | null
   created_at: string
 }
