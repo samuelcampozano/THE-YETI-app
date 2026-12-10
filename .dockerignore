@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.local.example
+node_modules
+dist
+.git
+.agents
+.claude
+.codex
+.test-artifacts
+playwright-report
+test-results
+tmp

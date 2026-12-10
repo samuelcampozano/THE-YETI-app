@@ -80,7 +80,9 @@ async function verifyFrontend(resetUpvote) {
     page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
     page.on('pageerror', (error) => consoleErrors.push(error.message))
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
-    await page.waitForTimeout(1400)
+    await page.waitForFunction(() => document.querySelectorAll('.feed-photo').length >= 6, undefined, { timeout: timeoutMs })
+    await page.locator('.feed-photo').evaluateAll((images) => images.forEach((image) => { image.loading = 'eager' }))
+    await page.waitForFunction(() => [...document.querySelectorAll('.feed-photo')].every((image) => image.complete && image.naturalWidth > 0), undefined, { timeout: 20_000 })
     await page.locator('body').evaluate((body) => body.scrollTo(0, body.scrollHeight))
     await page.waitForTimeout(400)
     await mkdir('.test-artifacts', { recursive: true })
@@ -126,8 +128,8 @@ async function verifyFrontend(resetUpvote) {
     const purityButton = page.getByRole('button', { name: /stay pure/i }).first()
     if (await purityButton.count()) {
       await purityButton.click()
-      await page.waitForTimeout(350)
-      const pressed = await purityButton.getAttribute('aria-pressed')
+      await page.waitForTimeout(1200)
+      const pressed = await page.locator('.pure-button').first().getAttribute('aria-pressed')
       record('Stay Pure reaction responds', pressed === 'true', pressed === 'true' ? 'reaction selected' : 'reaction did not select')
       if (resetUpvote && pressed === 'true') {
         const restore = await resetUpvote()
@@ -147,6 +149,10 @@ async function verifyFrontend(resetUpvote) {
       record('Composer opens', false, 'Post button not found')
     }
 
+    const closeButton = page.getByRole('button', { name: /close|dismiss/i }).first()
+    if (await closeButton.count()) await closeButton.click()
+    for (const toastClose of await page.locator('.toast-pill__close').all()) await toastClose.click().catch(() => {})
+    await page.waitForTimeout(500)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.screenshot({ path: '.test-artifacts/yetipure-mobile.png', fullPage: true })
     record('Desktop and mobile screenshots captured', true, '.test-artifacts/')
@@ -218,15 +224,17 @@ async function verifyBackend(env) {
 
     let resolveUpdate
     const updateEvent = new Promise((resolve) => { resolveUpdate = resolve })
+    let resolveSubscribed
+    let rejectSubscribed
+    const subscribed = new Promise((resolve, reject) => { resolveSubscribed = resolve; rejectSubscribed = reject })
     channel = anon.channel(`verification-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'purity_acts', filter: `id=eq.${tempActId}` }, resolveUpdate)
-      .subscribe((status) => { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') resolveUpdate({ error: new Error(`Realtime ${status}`) }) })
-    await withTimeout(new Promise((resolve, reject) => {
-      const check = setInterval(() => {
-        if (channel?.state === 'joined') { clearInterval(check); resolve() }
-      }, 100)
-      setTimeout(() => { clearInterval(check); reject(new Error('Realtime subscription timed out')) }, timeoutMs)
-    }), 'Realtime subscription')
+      .subscribe((status, error) => {
+        if (status === 'SUBSCRIBED') resolveSubscribed()
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') rejectSubscribed(new Error(`Realtime ${status}${error?.message ? `: ${error.message}` : ''}`))
+      })
+    await withTimeout(subscribed, 'Realtime subscription')
+    await new Promise((resolve) => setTimeout(resolve, 300))
     const { data: nextCount, error: rpcError } = await anon.rpc('increment_purity_upvote', { act_id: tempActId })
     if (rpcError) throw rpcError
     if (Number(nextCount) !== Number(inserted.upvotes) + 1) throw new Error('Upvote RPC returned an unexpected count')
@@ -255,5 +263,5 @@ const env = await loadLocalEnv()
 const restoreUpvote = await verifyBackend(env)
 await verifyFrontend(restoreUpvote)
 const failed = report.filter((item) => !item.passed)
-console.log(`\n${report.length - failed.length}/${report.length} checks passed`)
-if (failed.length) process.exitCode = 1
+console.error(`\n${report.length - failed.length}/${report.length} checks passed`)
+process.exit(failed.length ? 1 : 0)

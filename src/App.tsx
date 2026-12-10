@@ -122,12 +122,12 @@ export default function App() {
       <div className="page-container">
         <Navbar onPost={() => setComposerOpen(true)} />
         <HeroBanner acts={acts.length} verifications={verifications} onPost={() => setComposerOpen(true)} />
-        <main className="content-layout">
-          <section className="feed-column" aria-label={t('globalPurity')}>
+        <main className="feed-layout">
+          <section className="feed-main" aria-label={t('globalPurity')}>
             <CategoryBar category={category} onChange={setCategory} />
             <FeedGrid acts={visibleActs} upvotedIds={upvotedIds} onUpvote={(id) => void handleUpvote(id)} />
           </section>
-          <aside className="sidebar"><Leaderboard leaders={leaders} /></aside>
+          <aside><Leaderboard leaders={leaders} /></aside>
         </main>
       </div>
       <ComposerModal open={composerOpen} authorName={identity.name} onClose={() => setComposerOpen(false)} onRename={handleRename} onPublish={handlePublish} />

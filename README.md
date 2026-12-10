@@ -10,7 +10,7 @@ cp .env.local.example .env.local
 npm run dev
 ```
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` to connect the live feed. Without them, the app opens with an empty feed and keeps the composer available when the backend is configured.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` to connect the live feed. Run `node scripts/verify-e2e.mjs` to check the live database, photos, Realtime, and UI.
 
 ## Supabase
 
@@ -19,7 +19,7 @@ The app uses Supabase Database for purity acts and counts, Storage for photos, a
 ## Docker
 
 ```sh
-docker compose up -d --build
+docker compose --env-file .env.local up -d --build
 ```
 
 ## Phase two

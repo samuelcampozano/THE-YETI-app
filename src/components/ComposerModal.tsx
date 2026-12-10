@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Camera, Check, ImagePlus, MapPin, Pencil, Sparkles, X } from 'lucide-react'
+import { Camera, Check, Droplets, HeartHandshake, ImagePlus, MapPin, Pencil, Recycle, Sparkles, Waves, X } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import compressImage from '../lib/imageCompress'
 import YetiMascot from './YetiMascot'
@@ -24,10 +24,10 @@ type ComposerModalProps = {
 }
 
 const categoryKeys = [
-  { id: 'clean_water', icon: '💧', key: 'cleanWater' },
-  { id: 'beach_street', icon: '🌊', key: 'beachStreet' },
-  { id: 'zero_waste', icon: '♻️', key: 'zeroWaste' },
-  { id: 'good_deed', icon: '🌱', key: 'goodDeed' },
+  { id: 'clean_water', icon: Droplets, key: 'cleanWater' },
+  { id: 'beach_street', icon: Waves, key: 'beachStreet' },
+  { id: 'zero_waste', icon: Recycle, key: 'zeroWaste' },
+  { id: 'good_deed', icon: HeartHandshake, key: 'goodDeed' },
 ] as const
 
 export default function ComposerModal({ open, authorName, onClose, onRename, onPublish }: ComposerModalProps) {
@@ -168,9 +168,9 @@ export default function ComposerModal({ open, authorName, onClose, onRename, onP
 
               <fieldset className="composer-categories" disabled={busy}>
                 <legend>{t('composer.categoryLabel')}</legend>
-                {categoryKeys.map(({ id, icon, key }) => (
+                {categoryKeys.map(({ id, icon: Icon, key }) => (
                   <button key={id} type="button" className={`composer-category${category === id ? ' is-selected' : ''}`} onClick={() => setCategory(id)} aria-pressed={category === id}>
-                    <span aria-hidden="true">{icon}</span><span>{t(`composer.categories.${key}`)}</span>
+                    <Icon size={18} aria-hidden="true" /><span>{t(`composer.categories.${key}`)}</span>
                   </button>
                 ))}
               </fieldset>
