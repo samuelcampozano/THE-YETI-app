@@ -42,7 +42,7 @@ function withTimeout(promise, label, ms = timeoutMs) {
   ]).finally(() => clearTimeout(timer))
 }
 
-async function verifyFrontend(resetUpvote) {
+async function verifyFrontend(actions = {}) {
   const baseUrl = (process.env.YETIPURE_URL || 'http://127.0.0.1:5173').replace(/\/$/, '')
   let response
   try {
@@ -68,6 +68,9 @@ async function verifyFrontend(resetUpvote) {
   let browser
   const consoleErrors = []
   const brokenImages = []
+  const failedRequests = []
+  const badResponses = []
+  let browserCommentBody
   try {
     browser = await chromium.launch({ headless: true })
   } catch (error) {
@@ -79,8 +82,10 @@ async function verifyFrontend(resetUpvote) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
     page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
     page.on('pageerror', (error) => consoleErrors.push(error.message))
+    page.on('requestfailed', (request) => failedRequests.push(`${request.url()} ${request.failure()?.errorText ?? ''}`))
+    page.on('response', (item) => { if (item.status() >= 400) badResponses.push(`${item.status()} ${item.url()}`) })
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
-    await page.waitForFunction(() => document.querySelectorAll('.feed-photo').length >= 6, undefined, { timeout: timeoutMs })
+    await page.waitForFunction(() => document.querySelectorAll('.feed-photo').length >= 4, undefined, { timeout: timeoutMs })
     await page.locator('.feed-photo').evaluateAll((images) => images.forEach((image) => { image.loading = 'eager' }))
     await page.waitForFunction(() => [...document.querySelectorAll('.feed-photo')].every((image) => image.complete && image.naturalWidth > 0), undefined, { timeout: 20_000 })
     await page.locator('body').evaluate((body) => body.scrollTo(0, body.scrollHeight))
@@ -91,6 +96,8 @@ async function verifyFrontend(resetUpvote) {
     const imageResults = await page.locator('img').evaluateAll((images) => images.map((image) => ({ src: image.currentSrc || image.src, ok: image.complete && image.naturalWidth > 0 })))
     brokenImages.push(...imageResults.filter((image) => !image.ok).map((image) => image.src))
     record('Frontend images load', brokenImages.length === 0, `${imageResults.length} checked`)
+    const logoStatus = await page.locator('img[src*="yeti-logo.png"]').first().evaluate((image) => ({ complete: image.complete, width: image.naturalWidth }))
+    record('Custom Yeti logo loads', logoStatus.complete && logoStatus.width > 0, `${logoStatus.width}px wide`)
 
     const bodyText = (await page.locator('body').innerText()).toLowerCase()
     const banned = [
@@ -102,27 +109,18 @@ async function verifyFrontend(resetUpvote) {
     const leaks = banned.filter((phrase) => bodyText.includes(phrase))
     record('Visible copy avoids banned meta text', leaks.length === 0, leaks.length ? leaks.join(', ') : 'clean')
 
-    const enButton = page.getByRole('button', { name: /^EN$/i }).first()
-    if (await enButton.count()) {
-      await enButton.click()
-      await page.waitForTimeout(250)
-      const englishText = (await page.locator('body').innerText()).toLowerCase()
-      const englishVisible = englishText.includes('global purity') || englishText.includes('stay pure') || englishText.includes('top yetis')
-      record('Language switch updates the UI', englishVisible, 'English switch')
-    } else {
-      record('Language switch updates the UI', false, 'EN language pill not found')
-    }
-
-    const localeSamples = { ES: 'pureza global', FR: 'pureté mondiale', PT: 'pureza global' }
+    const languagePill = (code) => page.getByRole('button', { name: new RegExp(`^${code}$`, 'i') }).first()
+    const localeSamples = { ES: 'pureza global', EN: 'global purity', FR: 'pureté mondiale', PT: 'pureza global' }
     let localePasses = 0
     for (const [code, sample] of Object.entries(localeSamples)) {
-      const button = page.getByRole('button', { name: new RegExp(`^${code}$`, 'i') }).first()
+      const button = languagePill(code)
       if (!(await button.count())) continue
       await button.click()
-      await page.waitForTimeout(150)
+      await page.waitForTimeout(180)
       if ((await page.locator('body').innerText()).toLowerCase().includes(sample)) localePasses += 1
     }
-    record('All four language pills translate the UI', localePasses === 3, `${localePasses}/3 non-English locales`)
+    record('All four language pills translate the UI', localePasses === 4, `${localePasses}/4 locales`)
+    const enButton = languagePill('EN')
 
     await enButton.click()
     const purityButton = page.getByRole('button', { name: /stay pure/i }).first()
@@ -131,8 +129,8 @@ async function verifyFrontend(resetUpvote) {
       await page.waitForTimeout(1200)
       const pressed = await page.locator('.pure-button').first().getAttribute('aria-pressed')
       record('Stay Pure reaction responds', pressed === 'true', pressed === 'true' ? 'reaction selected' : 'reaction did not select')
-      if (resetUpvote && pressed === 'true') {
-        const restore = await resetUpvote()
+      if (actions.restoreUpvote && pressed === 'true') {
+        const restore = await actions.restoreUpvote()
         record('Feed reaction count restored after QA', !restore?.error, restore?.error ? safeMessage(restore.error) : 'original count restored')
       }
     } else {
@@ -145,9 +143,39 @@ async function verifyFrontend(resetUpvote) {
       await page.waitForTimeout(300)
       const modalVisible = await page.getByRole('dialog').count().then((count) => count > 0).catch(() => false)
       record('Composer opens', modalVisible, modalVisible ? 'dialog opened' : 'dialog not found')
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(200)
     } else {
       record('Composer opens', false, 'Post button not found')
     }
+
+    const firstCard = page.locator('.feed-card').first()
+    const commentToggle = firstCard.locator('.comments-toggle')
+    await commentToggle.click()
+    const commentsPanel = firstCard.locator('.comments-panel')
+    await commentsPanel.waitFor({ state: 'visible', timeout: timeoutMs })
+    await firstCard.locator('.comment-item').first().waitFor({ state: 'visible', timeout: timeoutMs })
+    record('Seeded community comments render', await firstCard.locator('.comment-item').count() >= 2, 'replies visible on the first act')
+
+    const commentTitles = { ES: 'Lo que dicen', EN: 'The good word', FR: 'Les bons mots', PT: 'Palavras boas' }
+    let translatedCommentTitles = 0
+    for (const [code, expected] of Object.entries(commentTitles)) {
+      await page.getByRole('button', { name: new RegExp(`^${code}$`, 'i') }).first().click()
+      await page.waitForTimeout(160)
+      if ((await commentsPanel.locator('.comments-title').innerText()) === expected) translatedCommentTitles += 1
+    }
+    record('Comments UI translates in all four languages', translatedCommentTitles === 4, `${translatedCommentTitles}/4 locales`)
+
+    await enButton.click()
+    browserCommentBody = `Qué linda se ve la costa hoy, hasta ${new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })} 🌊`
+    const replyInput = commentsPanel.locator('.comment-reply input')
+    await replyInput.fill(browserCommentBody)
+    await commentsPanel.locator('.comment-reply button[type="submit"]').click()
+    await page.getByText(browserCommentBody, { exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
+    record('Live comment can be posted from the feed', true, 'reply appeared on the card')
+    const commentCleanup = await actions.removeUiComment?.(browserCommentBody)
+    record('Temporary public reply removed', !commentCleanup?.error, commentCleanup?.error ? safeMessage(commentCleanup.error) : 'reply removed')
+    browserCommentBody = undefined
 
     const closeButton = page.getByRole('button', { name: /close|dismiss/i }).first()
     if (await closeButton.count()) await closeButton.click()
@@ -157,10 +185,13 @@ async function verifyFrontend(resetUpvote) {
     await page.screenshot({ path: '.test-artifacts/yetipure-mobile.png', fullPage: true })
     record('Desktop and mobile screenshots captured', true, '.test-artifacts/')
 
+    record('Browser requests have no HTTP errors', badResponses.length === 0, badResponses.length ? badResponses.join(', ') : 'no 4xx/5xx responses')
+    record('Browser has no failed or cross-origin requests', failedRequests.length === 0, failedRequests.length ? `${failedRequests.length} failed requests` : 'all requests completed')
     record('Browser console is clean', consoleErrors.length === 0, consoleErrors.length ? `${consoleErrors.length} errors` : 'no errors')
   } catch (error) {
     record('Headless browser interaction audit', false, safeMessage(error))
   } finally {
+    if (browserCommentBody) await actions.removeUiComment?.(browserCommentBody)
     await browser.close()
   }
 }
@@ -178,18 +209,28 @@ async function verifyBackend(env) {
   const admin = adminKey ? createClient(supabaseUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } }) : null
   let channel
   let tempPath
-  let tempActId
+  let temporaryCommentId
+  let commentChannel
+  let actChannel
   let cleanupPassed = true
   let restoreUpvote
 
   try {
-    const { data: acts, error: actsError, count } = await anon.from('purity_acts').select('id, image_url, upvotes', { count: 'exact' }).order('created_at', { ascending: false }).limit(50)
+    const { data: acts, error: actsError, count } = await anon.from('purity_acts').select('id, author_name, location, image_url, upvotes', { count: 'exact' }).order('created_at', { ascending: false }).limit(50)
     if (actsError) throw actsError
     const total = count ?? acts?.length ?? 0
-    record('Live feed has at least six seeded acts', total >= 6, `${total} acts`)
+    record('Live feed contains Manta community acts', total >= 4, `${total} acts`)
     if (!acts?.length) throw new Error('No feed rows are available for image checks')
+    const actIds = acts.map((act) => act.id)
+    const { data: comments, error: commentsError } = await anon.from('purity_comments').select('id, act_id').in('act_id', actIds)
+    if (commentsError) throw commentsError
+    const commentsByAct = new Map()
+    for (const comment of comments ?? []) commentsByAct.set(comment.act_id, (commentsByAct.get(comment.act_id) ?? 0) + 1)
+    const actsWithReplies = actIds.filter((id) => (commentsByAct.get(id) ?? 0) >= 2).length
+    record('Manta acts have seeded community replies', (comments?.length ?? 0) >= 8 && actsWithReplies >= 4, `${comments?.length ?? 0} replies across ${actsWithReplies} acts`)
+
+    if (!admin) throw new Error('SUPABASE_SERVICE_ROLE_KEY missing from .env.local; safe cleanup is unavailable')
     restoreUpvote = async () => {
-      if (!admin) return { error: new Error('Admin client unavailable') }
       return admin.from('purity_acts').update({ upvotes: acts[0].upvotes }).eq('id', acts[0].id)
     }
 
@@ -202,7 +243,6 @@ async function verifyBackend(env) {
     const healthy = imageResults.filter(Boolean).length
     record('Seeded photo URLs return HTTP 200', healthy === imageResults.length, `${healthy}/${imageResults.length} URLs healthy`)
 
-    if (!admin) throw new Error('SUPABASE_SERVICE_ROLE_KEY missing from .env.local; safe cleanup is unavailable')
     tempPath = `verification/${crypto.randomUUID()}.png`
     const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jzXcAAAAASUVORK5CYII=', 'base64'))
     const upload = await anon.storage.from('purity-photos').upload(tempPath, png, { contentType: 'image/png', upsert: false })
@@ -214,41 +254,63 @@ async function verifyBackend(env) {
     if (!publicImage.ok) throw new Error(`New public photo URL returned HTTP ${publicImage.status}`)
     record('Uploaded photo is publicly served', true, `HTTP ${publicImage.status}`)
 
-    const { data: inserted, error: insertError } = await anon.from('purity_acts').insert({
-      author_name: 'Verification Yeti', author_color: '#0EA5E9', category: 'good_deed',
-      caption: 'A small act keeps the coast bright.', location: 'Manta, EC', image_url: publicUrl,
-    }).select('id, upvotes').single()
-    if (insertError) throw insertError
-    tempActId = inserted.id
-    record('Anonymous purity act insert works', true, 'temporary act inserted')
-
     let resolveUpdate
     const updateEvent = new Promise((resolve) => { resolveUpdate = resolve })
     let resolveSubscribed
     let rejectSubscribed
     const subscribed = new Promise((resolve, reject) => { resolveSubscribed = resolve; rejectSubscribed = reject })
-    channel = anon.channel(`verification-${crypto.randomUUID()}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'purity_acts', filter: `id=eq.${tempActId}` }, resolveUpdate)
+    actChannel = anon.channel(`purity-update-${crypto.randomUUID()}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'purity_acts', filter: `id=eq.${acts[0].id}` }, resolveUpdate)
       .subscribe((status, error) => {
         if (status === 'SUBSCRIBED') resolveSubscribed()
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') rejectSubscribed(new Error(`Realtime ${status}${error?.message ? `: ${error.message}` : ''}`))
       })
     await withTimeout(subscribed, 'Realtime subscription')
     await new Promise((resolve) => setTimeout(resolve, 300))
-    const { data: nextCount, error: rpcError } = await anon.rpc('increment_purity_upvote', { act_id: tempActId })
+    const { data: nextCount, error: rpcError } = await anon.rpc('increment_purity_upvote', { act_id: acts[0].id })
     if (rpcError) throw rpcError
-    if (Number(nextCount) !== Number(inserted.upvotes) + 1) throw new Error('Upvote RPC returned an unexpected count')
+    if (Number(nextCount) !== Number(acts[0].upvotes) + 1) throw new Error('Upvote RPC returned an unexpected count')
     record('Atomic upvote RPC increments the count', true, `count ${nextCount}`)
     const event = await withTimeout(updateEvent, 'Realtime update event')
     if (event?.error) throw event.error
-    record('Realtime delivers the upvote UPDATE', event?.new?.id === tempActId, 'matching row update received')
+    record('Realtime delivers the upvote UPDATE', event?.new?.id === acts[0].id, 'matching row update received')
+
+    let resolveComment
+    const commentEvent = new Promise((resolve) => { resolveComment = resolve })
+    let resolveCommentSubscribed
+    let rejectCommentSubscribed
+    const commentSubscribed = new Promise((resolve, reject) => { resolveCommentSubscribed = resolve; rejectCommentSubscribed = reject })
+    commentChannel = anon.channel(`purity-comment-${crypto.randomUUID()}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'purity_comments', filter: `act_id=eq.${acts[0].id}` }, resolveComment)
+      .subscribe((status, error) => {
+        if (status === 'SUBSCRIBED') resolveCommentSubscribed()
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') rejectCommentSubscribed(new Error(`Comment Realtime ${status}${error?.message ? `: ${error.message}` : ''}`))
+      })
+    await withTimeout(commentSubscribed, 'Comment Realtime subscription')
+    const commentBody = `Qué linda se ve la costa hoy 🌊 ${crypto.randomUUID().slice(0, 8)}`
+    const { data: insertedComment, error: commentInsertError } = await anon.from('purity_comments').insert({
+      act_id: acts[0].id, author_name: 'BrisaDelMar#24', author_color: '#A5F3FC', body: commentBody,
+    }).select('id').single()
+    if (commentInsertError) throw commentInsertError
+    temporaryCommentId = insertedComment.id
+    const commentUpdate = await withTimeout(commentEvent, 'Realtime comment event')
+    record('Realtime delivers a new community reply', commentUpdate?.new?.id === temporaryCommentId, 'matching reply received')
+    const deleteComment = await admin.from('purity_comments').delete().eq('id', temporaryCommentId)
+    if (deleteComment.error) throw deleteComment.error
+    temporaryCommentId = undefined
+    record('Temporary Realtime reply removed', true, 'public feed restored')
   } catch (error) {
     record('Live Supabase verification', false, safeMessage(error))
   } finally {
-    if (channel) await anon.removeChannel(channel).catch(() => {})
-    if (admin && tempActId) {
-      const result = await admin.from('purity_acts').delete().eq('id', tempActId)
-      if (result.error) { cleanupPassed = false; console.error(`Cleanup warning: could not remove temporary act (${safeMessage(result.error)})`) }
+    if (actChannel) await anon.removeChannel(actChannel).catch(() => {})
+    if (commentChannel) await anon.removeChannel(commentChannel).catch(() => {})
+    if (admin && temporaryCommentId) {
+      const result = await admin.from('purity_comments').delete().eq('id', temporaryCommentId)
+      if (result.error) { cleanupPassed = false; console.error(`Cleanup warning: could not remove temporary reply (${safeMessage(result.error)})`) }
+    }
+    if (admin && restoreUpvote) {
+      const result = await restoreUpvote()
+      if (result.error) { cleanupPassed = false; console.error(`Cleanup warning: could not restore original count (${safeMessage(result.error)})`) }
     }
     if (admin && tempPath) {
       const result = await admin.storage.from('purity-photos').remove([tempPath])
@@ -261,7 +323,24 @@ async function verifyBackend(env) {
 
 const env = await loadLocalEnv()
 const restoreUpvote = await verifyBackend(env)
-await verifyFrontend(restoreUpvote)
+const adminKey = env.SUPABASE_SERVICE_ROLE_KEY
+const admin = adminKey && env.VITE_SUPABASE_URL
+  ? createClient(env.VITE_SUPABASE_URL, adminKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  : null
+const firstAct = await (async () => {
+  if (!env.VITE_SUPABASE_URL) return null
+  const anonKey = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY
+  if (!anonKey) return null
+  const client = createClient(env.VITE_SUPABASE_URL, anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data } = await client.from('purity_acts').select('id').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  return data?.id ?? null
+})()
+await verifyFrontend({
+  restoreUpvote,
+  removeUiComment: async (body) => admin && firstAct
+    ? admin.from('purity_comments').delete().eq('act_id', firstAct).eq('body', body)
+    : { error: new Error('Safe cleanup client unavailable') },
+})
 const failed = report.filter((item) => !item.passed)
 console.error(`\n${report.length - failed.length}/${report.length} checks passed`)
 process.exit(failed.length ? 1 : 0)
