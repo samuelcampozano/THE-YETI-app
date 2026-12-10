@@ -18,7 +18,7 @@ All three functions ──> Postgres check_ai_rate_limit (6 requests/minute per 
 Public browser ── read-only RLS ──> acts, comments, and photos
 ```
 
-The browser sends a compressed 512 × 512 JPEG data URI for suggestions and model review, plus a separate full-resolution JPEG for approved uploads. The functions read the API key and service-role key from Supabase Edge Function secrets; neither key enters the browser bundle or Git history. Storage and database writes use the service role only after the gatekeeper approves content. The public client retains read access, Realtime subscriptions, and the upvote RPC.
+The browser sends a compressed 512 × 512 JPEG data URI for suggestions and model review, plus a separate full-resolution JPEG for approved uploads. The functions read the API key and service-role key from Supabase Edge Function secrets; neither key enters the browser bundle or Git history. Storage and database writes use the service role only after the gatekeeper approves content. The public client retains read access and Realtime subscriptions.
 
 ## Model choices
 
@@ -31,7 +31,19 @@ The browser sends a compressed 512 × 512 JPEG data URI for suggestions and mode
 
 The Edge Functions hash the forwarded client IP with a server-held salt before calling `public.check_ai_rate_limit`. The RPC uses an atomic upsert in the current minute bucket, allows six calls, denies the seventh, and removes buckets older than ten minutes. `public.ai_rate_limits` has RLS enabled and no public policies; only the service role can execute the RPC or access its table.
 
-After the three functions were deployed and checked, the RLS lockdown removed public insert policies and table grants for acts and comments. It also blocks public inserts and updates into the `purity-photos` bucket. Existing public `SELECT` policies and `increment_purity_upvote` execute access remain enabled. A production audit confirmed unauthenticated direct act and comment inserts return HTTP 401.
+After the three functions were deployed and checked, the RLS lockdown removed public insert policies and table grants for acts and comments. It also blocks public inserts and updates into the `purity-photos` bucket. Existing public `SELECT` policies remain enabled. Authenticated users can toggle one upvote per act through an ownership-aware RPC; the legacy increment RPC is restricted to the service role. A production audit confirmed unauthenticated direct act and comment inserts return HTTP 401.
+
+## Accounts and daily budget shield
+
+Email accounts receive a persistent Yeti profile at signup. Public browsing stays open, while posting, commenting, suggestions, and upvotes require a verified user session. The Edge Functions validate that session, load the saved profile identity, and only then check quotas and invoke a model. Each function still runs the Cerebras gatekeeper before any new post or comment reaches Storage or Postgres.
+
+The quota RPC uses transaction-scoped advisory locks and enforces these ceilings before model calls:
+
+- Per user: at most 3 AI calls per minute, 3 posts per UTC day, 10 comments per UTC day, and 5 suggestions per UTC day.
+- Per IP hash: at most 15 total AI calls per UTC day across accounts.
+- Global: at most 120 AI calls or $0.15 estimated model cost per UTC day. A small per-action reservation is charged before the model call and reconciled to provider-reported token usage afterward.
+
+The private usage ledger records account, action, hashed IP, model, prompt/completion tokens, and estimated cost. Private daily IP and global counters preserve those two shared limits when an account is removed. `get_my_ai_quota()` returns each signed-in Yeti's current limits, usage, remaining slots, and UTC reset time.
 
 ## Live measurements
 
