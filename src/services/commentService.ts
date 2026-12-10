@@ -10,7 +10,7 @@ function isLanguage(value: unknown): value is Language {
 export async function fetchPurityComments(actId: string): Promise<PurityComment[]> {
   const { data, error } = await requireSupabase()
     .from('purity_comments')
-    .select('id, act_id, author_name, author_color, body, source_lang, translations, created_at')
+    .select('id, act_id, author_name, author_color, body, source_lang, translations, user_id, created_at')
     .eq('act_id', actId)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
@@ -18,6 +18,11 @@ export async function fetchPurityComments(actId: string): Promise<PurityComment[
 
   if (error) throw error
   return (data ?? []) as PurityComment[]
+}
+
+export async function deletePurityComment(commentId: string): Promise<void> {
+  const { error } = await requireSupabase().from('purity_comments').delete().eq('id', commentId)
+  if (error) throw error
 }
 
 export async function countPurityComments(actId: string): Promise<number> {
@@ -50,6 +55,7 @@ export async function createPurityComment(input: {
       sourceLang,
     },
     timeout: 12_000,
+    headers: { 'Accept-Language': sourceLang },
   })
   if (error) {
     const context = (error as { context?: unknown }).context

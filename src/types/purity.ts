@@ -22,6 +22,7 @@ export interface PurityAct {
   translations: ActTranslations | null
   impact_badges?: LocaleTranslations | null
   ai_verified?: boolean
+  user_id?: string | null
   created_at: string
 }
 
@@ -56,5 +57,6 @@ export interface PurityComment {
   body: string
   source_lang: Language
   translations: LocaleTranslations | null
+  user_id?: string | null
   created_at: string
 }

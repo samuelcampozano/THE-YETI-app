@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
-import { Languages, LoaderCircle, Send } from 'lucide-react'
+import { Languages, LoaderCircle, Send, Trash2 } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../i18n/LanguageContext'
 import { getYetiIdentity } from '../lib/yetiIdentity'
-import { createPurityComment, fetchPurityComments, subscribeToPurityComments } from '../services/commentService'
+import { createPurityComment, deletePurityComment, fetchPurityComments, subscribeToPurityComments } from '../services/commentService'
 import { PurityServiceError } from '../services/purityService'
 import type { PurityComment } from '../types/purity'
 
@@ -37,6 +38,7 @@ function mergeComment(current: PurityComment, incoming: PurityComment): PurityCo
 
 export default function CommentsPanel({ actId, onCountChange, onLiveComment }: Props) {
   const { language, t } = useLanguage()
+  const { user, profile, openAuthModal, refreshQuota } = useAuth()
   const [comments, setComments] = useState<PurityComment[]>([])
   const [draft, setDraft] = useState('')
   const [loading, setLoading] = useState(true)
@@ -46,6 +48,7 @@ export default function CommentsPanel({ actId, onCountChange, onLiveComment }: P
   const commentsRef = useRef<PurityComment[]>([])
   const identityRef = useRef(getYetiIdentity())
   const onLiveCommentRef = useRef(onLiveComment)
+  const pendingComment = useRef<string | null>(null)
 
   useEffect(() => { onLiveCommentRef.current = onLiveComment }, [onLiveComment])
 
@@ -99,24 +102,56 @@ export default function CommentsPanel({ actId, onCountChange, onLiveComment }: P
     event.preventDefault()
     const body = draft.trim()
     if (!body || sending) return
+    if (!user) {
+      pendingComment.current = body
+      openAuthModal('comment')
+      return
+    }
+    await sendComment(body)
+  }
+
+  const sendComment = async (body: string) => {
+    if (!user || sending) return
     setSending(true)
     setError('')
     try {
       const comment = await createPurityComment({
         actId,
-        authorName: identityRef.current.name,
-        authorColor: identityRef.current.color,
+        authorName: profile?.handle ?? identityRef.current.name,
+        authorColor: profile?.avatar_color ?? identityRef.current.color,
         body,
         sourceLang: language,
       })
       addComment(comment)
       setDraft('')
+      pendingComment.current = null
+      void refreshQuota().catch(() => undefined)
     } catch (reason) {
+      pendingComment.current = null
       setError(reason instanceof PurityServiceError && reason.message
         ? reason.message
         : t('comments.sendError'))
     } finally {
       setSending(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!user || !pendingComment.current || sending) return
+    const body = pendingComment.current
+    void sendComment(body)
+  }, [user, sending])
+
+  const removeComment = async (commentId: string) => {
+    if (!window.confirm(t('comments.deleteConfirm'))) return
+    try {
+      await deletePurityComment(commentId)
+      const next = commentsRef.current.filter((comment) => comment.id !== commentId)
+      commentsRef.current = next
+      setComments(next)
+      onCountChange(next.length)
+    } catch {
+      setError(t('comments.deleteError'))
     }
   }
 
@@ -142,6 +177,7 @@ export default function CommentsPanel({ actId, onCountChange, onLiveComment }: P
                 <div className="comment-meta">
                   <strong>{comment.author_name}</strong>
                   <time dateTime={comment.created_at}>{commentTime(comment.created_at, t)}</time>
+                  {user && comment.user_id === user.id && <button type="button" className="comment-delete" aria-label={t('comments.delete')} title={t('comments.delete')} onClick={() => void removeComment(comment.id)}><Trash2 size={13} /></button>}
                 </div>
                 {(() => {
                   const sourceLanguage = comment.source_lang || 'es'
@@ -175,7 +211,7 @@ export default function CommentsPanel({ actId, onCountChange, onLiveComment }: P
             autoComplete="off"
             disabled={sending}
           />
-          <button type="submit" aria-label={t('comments.send')} disabled={!draft.trim() || sending}>
+            <button type="submit" aria-label={t('comments.send')} data-testid="comment-send" disabled={!draft.trim() || sending}>
             {sending ? <LoaderCircle className="comments-spinner" size={16} /> : <Send size={16} />}
             <span>{t('comments.send')}</span>
           </button>

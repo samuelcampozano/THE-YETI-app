@@ -20,6 +20,8 @@ export type PurityActSuggestion = {
   latencyMs?: number
 }
 
+export type PurityUpvoteResult = { liked: boolean; upvotes: number }
+
 export type PurityServiceErrorCode = 'rejected' | 'rate_limited' | 'unavailable'
 
 export class PurityServiceError extends Error {
@@ -70,8 +72,12 @@ async function parseFunctionError(error: unknown): Promise<PurityServiceError> {
   return new PurityServiceError(message, code, status)
 }
 
-async function invokeFunction<T>(name: string, body: Record<string, unknown>, timeoutMs = 12_000): Promise<T> {
-  const { data, error } = await requireSupabase().functions.invoke(name, { body, timeout: timeoutMs })
+async function invokeFunction<T>(name: string, body: Record<string, unknown>, timeoutMs = 12_000, language: Language = 'en'): Promise<T> {
+  const { data, error } = await requireSupabase().functions.invoke(name, {
+    body,
+    timeout: timeoutMs,
+    headers: { 'Accept-Language': language },
+  })
   if (error) throw await parseFunctionError(error)
   if (!data || typeof data !== 'object') throw new PurityServiceError('', 'unavailable')
   return data as T
@@ -81,7 +87,7 @@ export async function suggestPurityAct(thumbnailBase64: string, language: Langua
   const result = await invokeFunction<PurityActSuggestion>('suggest-purity-act', {
     thumbnailBase64,
     lang: isLanguage(language) ? language : 'es',
-  }, 7_000)
+  }, 7_000, language)
   if (typeof result.approved !== 'boolean' || typeof result.suggestedCaption !== 'string') {
     throw new PurityServiceError('', 'unavailable')
   }
@@ -114,16 +120,25 @@ export async function createPurityAct(input: CreatePurityActInput, language: Lan
     caption: input.caption.trim(),
     location: input.location?.trim() || null,
     sourceLang,
-  }, 20_000)
+  }, 20_000, sourceLang)
   if (!result.act?.id) throw new PurityServiceError('', 'unavailable')
   return result.act
 }
 
-export async function upvotePurityAct(actId: string): Promise<number> {
-  const { data, error } = await requireSupabase().rpc('increment_purity_upvote', { act_id: actId })
+export async function upvotePurityAct(actId: string): Promise<PurityUpvoteResult> {
+  const { data, error } = await requireSupabase().rpc('toggle_purity_upvote', { p_act_id: actId })
   if (error) throw error
-  if (typeof data !== 'number') throw new Error('Could not update this act right now.')
-  return data
+  if (!data || typeof data !== 'object') throw new Error('Could not update this act right now.')
+  const result = data as Record<string, unknown>
+  if (typeof result.liked !== 'boolean' || typeof result.upvotes !== 'number') {
+    throw new Error('Could not update this act right now.')
+  }
+  return { liked: result.liked, upvotes: result.upvotes }
+}
+
+export async function deletePurityAct(actId: string): Promise<void> {
+  const { error } = await requireSupabase().from('purity_acts').delete().eq('id', actId)
+  if (error) throw error
 }
 
 export function subscribeToPurityActs(

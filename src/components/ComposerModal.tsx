@@ -5,6 +5,7 @@ import { useLanguage } from '../i18n/LanguageContext'
 import { preparePurityMedia } from '../lib/imageCompress'
 import { PurityServiceError, suggestPurityAct } from '../services/purityService'
 import { purityCategories, type PurityCategory } from '../types/purity'
+import { useAuth } from '../contexts/AuthContext'
 import YetiMascot from './YetiMascot'
 
 export type PurityActDraft = {
@@ -21,7 +22,6 @@ type ComposerModalProps = {
   open: boolean
   authorName: string
   onClose: () => void
-  onRename: (name: string) => void
   onPublish: (draft: PurityActDraft) => Promise<unknown>
 }
 
@@ -32,9 +32,11 @@ const categoryKeys = [
   { id: 'good_deed', icon: HeartHandshake, key: 'goodDeed' },
 ] as const
 
-export default function ComposerModal({ open, authorName, onClose, onRename, onPublish }: ComposerModalProps) {
+export default function ComposerModal({ open, authorName, onClose, onPublish }: ComposerModalProps) {
   const { language, t } = useLanguage()
+  const { user, profile, quota, openAuthModal, updateProfile, refreshQuota } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
+  const resumeSuggestion = useRef(false)
   const [photo, setPhoto] = useState<File | null>(null)
   const [media, setMedia] = useState<{ imageBase64: string; thumbnailBase64: string } | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
@@ -89,12 +91,22 @@ export default function ComposerModal({ open, authorName, onClose, onRename, onP
   }
 
   const suggestCaption = async () => {
+    if (!user) {
+      resumeSuggestion.current = true
+      openAuthModal('suggest')
+      return
+    }
+    if (quota?.remaining.suggest === 0) {
+      setSuggestionNotice(t('quota.reached'))
+      return
+    }
     if (!media || suggesting || preparing) return
     setSuggesting(true)
     setError('')
     setSuggestionNotice('')
     try {
       const suggestion = await suggestPurityAct(media.thumbnailBase64, language)
+      void refreshQuota().catch(() => undefined)
       if (!suggestion.approved) {
         setSuggestionNotice(suggestion.rejectionReason || t('composer.suggestionRejected'))
         return
@@ -119,6 +131,29 @@ export default function ComposerModal({ open, authorName, onClose, onRename, onP
     }
   }
 
+  const saveYetiName = async () => {
+    const value = draftName.trim()
+    if (!value) return
+    try {
+      const savedProfile = await updateProfile({ handle: value })
+      setDraftName(savedProfile.handle)
+      setError('')
+      setEditingName(false)
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message === 'handle_unavailable'
+        ? t('auth.errors.handleUnavailable')
+        : reason instanceof Error && reason.message === 'handle_invalid'
+          ? t('auth.errors.invalidHandle')
+          : t('profile.saveError'))
+    }
+  }
+
+  useEffect(() => {
+    if (!user || !resumeSuggestion.current || !media) return
+    resumeSuggestion.current = false
+    void suggestCaption()
+  }, [user, media])
+
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setDragging(false)
@@ -128,15 +163,25 @@ export default function ComposerModal({ open, authorName, onClose, onRename, onP
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy || preparing || suggesting) return
+    if (!user) {
+      openAuthModal('post')
+      return
+    }
+    if (quota?.remaining.post === 0) {
+      setError(t('quota.reached'))
+      return
+    }
     if (!photo || !media || !category || !caption.trim()) {
       setError(!photo || !media ? t('composer.errors.imageRequired') : t('composer.errors.captionRequired'))
       return
     }
-    const cleanName = draftName.trim() || authorName
-    if (cleanName !== authorName) onRename(cleanName)
+    const cleanName = draftName.trim() || profile?.handle || authorName
     setBusy(true)
     setError('')
     try {
+      if (cleanName !== profile?.handle) {
+        await updateProfile({ handle: cleanName })
+      }
       await onPublish({
         file: photo,
         imageBase64: media.imageBase64,
@@ -162,7 +207,9 @@ export default function ComposerModal({ open, authorName, onClose, onRename, onP
       setBusy(false)
       const message = reason instanceof PurityServiceError && (reason.code === 'rejected' || reason.code === 'rate_limited')
         ? reason.message || (reason.code === 'rate_limited' ? t('composer.rateLimited') : t('composer.suggestionRejected'))
-        : t('composer.errors.uploadFailed')
+        : reason instanceof Error && (reason.message === 'handle_unavailable' || reason.message === 'handle_invalid')
+          ? t(reason.message === 'handle_unavailable' ? 'auth.errors.handleUnavailable' : 'auth.errors.invalidHandle')
+          : t('composer.errors.uploadFailed')
       setError(message)
     }
   }
@@ -226,9 +273,9 @@ export default function ComposerModal({ open, authorName, onClose, onRename, onP
                 <input ref={inputRef} className="sr-only" type="file" accept="image/*" capture="environment" onChange={(event) => void choosePhoto(event.target.files?.[0])} />
               </div>
 
-              {photo && <button className="soft-button composer-suggest" data-testid="suggest-purity-act" type="button" onClick={() => void suggestCaption()} disabled={busy || preparing || suggesting} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: 12, padding: '9px 14px', borderColor: '#a7def4', color: '#087cad', fontWeight: 800 }}>
-                <Sparkles size={15} className={suggesting ? 'spin-soft' : ''} />{suggesting ? t('composer.suggesting') : t('composer.suggest')}
-              </button>}
+              {user && quota && <p style={{ margin: '7px 0 0', color: '#64839A', fontSize: 11 }}>
+                {t('composer.quotaPosts', { remaining: quota.remaining.post, limit: quota.limits.post })} · {t('composer.quotaSuggestions', { remaining: quota.remaining.suggest, limit: quota.limits.suggest })}
+              </p>}
               {suggestionNotice && <p className="composer-suggestion-notice" role="status" style={{ margin: '8px 0 0', color: '#53758a', fontSize: 12 }}>{suggestionNotice}</p>}
               {preparing && <p role="status" style={{ margin: '8px 0 0', color: '#53758a', fontSize: 12 }}>{t('composer.preparingPhoto')}</p>}
 
@@ -242,7 +289,12 @@ export default function ComposerModal({ open, authorName, onClose, onRename, onP
               </fieldset>
 
               <div className="composer-field">
-                <label htmlFor="composer-caption">{t('composer.captionLabel')}</label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <label htmlFor="composer-caption">{t('composer.captionLabel')}</label>
+                  {photo && <button className="soft-button composer-suggest" data-testid="suggest-purity-act" type="button" onClick={() => void suggestCaption()} disabled={busy || preparing || suggesting || quota?.remaining.suggest === 0} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderColor: '#a7def4', color: '#087cad', fontWeight: 800, fontSize: 11 }}>
+                    <Sparkles size={13} className={suggesting ? 'spin-soft' : ''} />{suggesting ? t('composer.suggesting') : t('composer.suggest')}
+                  </button>}
+                </div>
                 <textarea id="composer-caption" value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={180} rows={2} placeholder={t('composer.captionPlaceholder')} disabled={busy || suggesting} />
                 <small>{caption.length}/180</small>
               </div>
@@ -257,10 +309,10 @@ export default function ComposerModal({ open, authorName, onClose, onRename, onP
                   {editingName ? (
                     <div className="composer-identity__edit">
                       <input autoFocus value={draftName} onChange={(event) => setDraftName(event.target.value)} maxLength={24} aria-label={t('composer.identityLabel')} />
-                      <button type="button" aria-label={t('composer.saveName')} onClick={() => { const value = draftName.trim(); if (value) onRename(value); setEditingName(false) }}><Check size={15} /></button>
+                      <button type="button" aria-label={t('composer.saveName')} onClick={() => void saveYetiName()}><Check size={15} /></button>
                     </div>
                   ) : (
-                    <button type="button" className="composer-identity__name" onClick={() => setEditingName(true)}><span>{authorName}</span><Pencil size={13} /></button>
+                  <button type="button" className="composer-identity__name" onClick={() => setEditingName(true)}><span>{profile?.handle ?? authorName}</span><Pencil size={13} /></button>
                   )}
                 </div>
               </div>
@@ -270,7 +322,7 @@ export default function ComposerModal({ open, authorName, onClose, onRename, onP
 
               <footer className="composer-modal__footer">
                 <button type="button" className="button-secondary" onClick={onClose} disabled={busy}>{t('composer.cancel')}</button>
-                <button type="submit" className={`button-primary composer-submit${published ? ' is-published' : ''}`} disabled={busy || published || preparing || suggesting}>
+                <button type="submit" className={`button-primary composer-submit${published ? ' is-published' : ''}`} disabled={busy || published || preparing || suggesting || (user !== null && quota?.remaining.post === 0)}>
                   {published ? <><Check size={17} />{t('composer.success')}</> : busy ? <><Sparkles size={17} className="spin-soft" />{t('composer.verifying')}</> : <><Sparkles size={17} />{t('composer.publish')}</>}
                 </button>
               </footer>

@@ -8,21 +8,10 @@ import Navbar from './components/Navbar'
 import SnowParticles from './components/SnowParticles'
 import ToastStack, { type ToastItem } from './components/ToastStack'
 import { useLanguage } from './i18n/LanguageContext'
-import { getYetiIdentity, renameYetiIdentity } from './lib/yetiIdentity'
 import { isSupabaseConfigured } from './lib/supabase'
+import { useAuth } from './contexts/AuthContext'
 import { createPurityAct, fetchActs, subscribeToPurityActs, upvotePurityAct } from './services/purityService'
 import type { ActTranslations, Language, PurityAct, PurityCategory } from './types/purity'
-
-const UPVOTES_KEY = 'yetipure-upvotes'
-
-function readUpvotes(): Set<string> {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(UPVOTES_KEY) ?? '[]')
-    return new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [])
-  } catch {
-    return new Set()
-  }
-}
 
 function localeCount(values: Partial<Record<Language, string>> | undefined) {
   return ['es', 'en', 'fr', 'pt'].filter((locale) => Boolean(values?.[locale as Language]?.trim())).length
@@ -48,7 +37,7 @@ function mergePurityAct(current: PurityAct, incoming: PurityAct): PurityAct {
   return {
     ...current,
     ...incoming,
-    upvotes: Math.max(current.upvotes, incoming.upvotes),
+    upvotes: incoming.upvotes,
     translations: mergeActTranslations(current.translations, incoming.translations),
   }
 }
@@ -64,12 +53,11 @@ function mergeActList(current: PurityAct[], incoming: PurityAct[]) {
 
 export default function App() {
   const { t, language } = useLanguage()
+  const { user, profile, likedActIds, openAuthModal, refreshQuota, refreshLikedActIds } = useAuth()
   const [acts, setActs] = useState<PurityAct[]>([])
   const [category, setCategory] = useState<Category>('all')
   const [activeYeti, setActiveYeti] = useState<string | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
-  const [identity, setIdentity] = useState(getYetiIdentity)
-  const [upvotedIds, setUpvotedIds] = useState(readUpvotes)
   const [celebrationKey, setCelebrationKey] = useState(0)
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const actsRef = useRef(acts)
@@ -93,14 +81,14 @@ export default function App() {
     const channel = subscribeToPurityActs(
       (act) => {
         setActs((items) => mergeActList(items, [act]))
-        if (act.author_name !== identity.name) {
+        if (act.user_id !== user?.id) {
           setCelebrationKey((key) => key + 1)
           notify(t('toast.newAct'), 'info')
         }
       },
       (act) => {
         const previous = actsRef.current.find((item) => item.id === act.id)
-        const receivedRemoteUpvote = !!previous && act.upvotes > previous.upvotes && !localUpvoteIds.current.has(act.id)
+        const receivedRemoteUpvote = !!previous && act.upvotes !== previous.upvotes && !localUpvoteIds.current.has(act.id)
         actsRef.current = mergeActList(actsRef.current, [act])
         setActs(actsRef.current)
         if (localUpvoteIds.current.has(act.id)) localUpvoteIds.current.delete(act.id)
@@ -114,7 +102,7 @@ export default function App() {
       mounted = false
       void channel.unsubscribe()
     }
-  }, [identity.name, notify, t])
+  }, [user?.id, notify, t])
 
   const visibleActs = useMemo(() => acts.filter((act) =>
     (category === 'all' || act.category === category) && (!activeYeti || act.author_name === activeYeti),
@@ -133,38 +121,32 @@ export default function App() {
   const verifications = useMemo(() => acts.reduce((total, act) => total + act.upvotes, 0), [acts])
 
   const handleUpvote = async (id: string) => {
-    if (upvotedIds.has(id)) return
+    if (!user) {
+      openAuthModal('upvote')
+      return
+    }
     const original = acts.find((act) => act.id === id)
     if (!original) return
-    setUpvotedIds((current) => {
-      const next = new Set(current).add(id)
-      localStorage.setItem(UPVOTES_KEY, JSON.stringify([...next]))
-      return next
-    })
-    setActs((items) => items.map((act) => act.id === id ? { ...act, upvotes: act.upvotes + 1 } : act))
     localUpvoteIds.current.add(id)
     try {
-      const count = await upvotePurityAct(id)
-      setActs((items) => items.map((act) => act.id === id ? { ...act, upvotes: count } : act))
+      const result = await upvotePurityAct(id)
+      setActs((items) => items.map((act) => act.id === id ? { ...act, upvotes: result.upvotes } : act))
+      await refreshLikedActIds()
       window.setTimeout(() => localUpvoteIds.current.delete(id), 5000)
-      notify(t('toast.verified'), 'success')
+      if (result.liked) notify(t('toast.verified'), 'success')
     } catch {
       localUpvoteIds.current.delete(id)
       setActs((items) => items.map((act) => act.id === id ? original : act))
-      setUpvotedIds((current) => {
-        const next = new Set(current)
-        next.delete(id)
-        localStorage.setItem(UPVOTES_KEY, JSON.stringify([...next]))
-        return next
-      })
+      void refreshLikedActIds().catch(() => undefined)
       notify(t('toast.error'))
     }
   }
 
   const handlePublish = async (draft: PurityActDraft) => {
+    if (!user || !profile) throw new Error('auth_required')
     const saved = await createPurityAct({
-      author_name: draft.authorName,
-      author_color: identity.color,
+      author_name: profile.handle,
+      author_color: profile.avatar_color,
       category: draft.category as PurityCategory,
       caption: draft.caption,
       location: draft.location || null,
@@ -172,11 +154,18 @@ export default function App() {
       thumbnailBase64: draft.thumbnailBase64,
     }, language)
     setActs((items) => mergeActList(items, [saved]))
+    void refreshQuota().catch(() => undefined)
     setComposerOpen(false)
     notify(t('toast.published'), 'success')
   }
 
-  const handleRename = (name: string) => setIdentity(renameYetiIdentity(name))
+  const handleOpenComposer = () => {
+    if (!user) {
+      openAuthModal('post')
+      return
+    }
+    setComposerOpen(true)
+  }
   const handleLiveComment = () => {
     setCelebrationKey((key) => key + 1)
     notify(t('toast.liveComment'), 'info')
@@ -186,17 +175,17 @@ export default function App() {
     <div id="top" className="app-shell">
       <SnowParticles />
       <div className="page-container">
-        <Navbar onPost={() => setComposerOpen(true)} />
-        <HeroBanner acts={acts.length} verifications={verifications} onPost={() => setComposerOpen(true)} celebrationKey={celebrationKey} />
+        <Navbar onPost={handleOpenComposer} />
+        <HeroBanner acts={acts.length} verifications={verifications} onPost={handleOpenComposer} celebrationKey={celebrationKey} />
         <main className="feed-layout">
           <section className="feed-main" aria-label={t('globalPurity')}>
             <CategoryBar category={category} onChange={setCategory} />
-            <FeedGrid acts={visibleActs} upvotedIds={upvotedIds} onUpvote={(id) => void handleUpvote(id)} onLiveComment={handleLiveComment} onShareToast={(message) => notify(message, 'success')} />
+            <FeedGrid acts={visibleActs} upvotedIds={likedActIds} onUpvote={handleUpvote} onLiveComment={handleLiveComment} onShareToast={(message) => notify(message, 'success')} onDelete={(id) => setActs((items) => items.filter((act) => act.id !== id))} />
           </section>
           <aside><Leaderboard leaders={leaders} activeYeti={activeYeti} onSelectYeti={setActiveYeti} onClearFilter={() => setActiveYeti(null)} /></aside>
         </main>
       </div>
-      <ComposerModal open={composerOpen} authorName={identity.name} onClose={() => setComposerOpen(false)} onRename={handleRename} onPublish={handlePublish} />
+      <ComposerModal open={composerOpen} authorName={profile?.handle ?? ''} onClose={() => setComposerOpen(false)} onPublish={handlePublish} />
       <ToastStack items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
     </div>
   )
