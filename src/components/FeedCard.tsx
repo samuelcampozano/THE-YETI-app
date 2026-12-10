@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import confetti from 'canvas-confetti'
-import { Languages, MapPin, MessageCircle, Snowflake } from 'lucide-react'
+import { Languages, Leaf, MapPin, MessageCircle, Snowflake } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { countPurityComments } from '../services/commentService'
 import CommentsPanel from './CommentsPanel'
@@ -23,6 +23,8 @@ export type FeedAct = {
   created_at: string
   source_lang?: Language
   translations?: ActTranslations | null
+  impact_badges?: Partial<Record<Language, string>> | null
+  ai_verified?: boolean
 }
 
 type Props = {
@@ -60,6 +62,7 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
   ))
   const displayedCaption = showOriginal ? act.caption : translatedCaption || act.caption
   const displayedLocation = showOriginal ? act.location : translatedLocation || act.location
+  const impactBadge = act.impact_badges?.[language]
 
   useEffect(() => {
     let active = true
@@ -99,6 +102,7 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
           </button>}
         </div>
         {displayedLocation && <span className="feed-location"><MapPin size={12} />{displayedLocation}</span>}
+        {impactBadge && <span className="impact-badge" data-testid="impact-badge" role="note" aria-label={`${t('impact.label')}: ${impactBadge}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, margin: '0 0 12px', padding: '6px 10px', border: '1px solid #b5eadb', borderRadius: 999, background: 'rgba(236, 253, 245, .9)', color: '#15755e', fontSize: 10, fontWeight: 800 }}><Leaf size={12} aria-hidden="true" />{impactBadge}</span>}
         <div className="feed-actions">
           <div className="feed-action-buttons">
             <button type="button" className={`soft-button pure-button ${isUpvoted ? 'selected' : ''}`} aria-pressed={isUpvoted} onClick={handleUpvote}>
@@ -137,6 +141,7 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
           location={displayedLocation}
           originalLocation={act.location}
           translatedLocation={translatedLocation}
+          impactBadge={impactBadge}
           upvotes={act.upvotes}
           isUpvoted={isUpvoted}
           onUpvote={handleUpvote}

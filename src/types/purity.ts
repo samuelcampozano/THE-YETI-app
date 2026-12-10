@@ -20,6 +20,8 @@ export interface PurityAct {
   sui_tx_digest: string | null
   source_lang: Language
   translations: ActTranslations | null
+  impact_badges?: LocaleTranslations | null
+  ai_verified?: boolean
   created_at: string
 }
 

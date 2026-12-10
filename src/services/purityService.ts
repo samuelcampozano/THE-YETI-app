@@ -1,89 +1,91 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { requireSupabase } from '../lib/supabase'
-import type { Language, PurityAct, PurityActInsert, PurityCategory } from '../types/purity'
+import type { Language, PurityAct, PurityCategory } from '../types/purity'
+
+export type CreatePurityActInput = {
+  author_name: string
+  author_color: string
+  category: PurityCategory
+  caption: string
+  location?: string | null
+  imageBase64: string
+  thumbnailBase64: string
+}
+
+export type PurityActSuggestion = {
+  approved: boolean
+  category: PurityCategory
+  suggestedCaption: string
+  rejectionReason: string
+  latencyMs?: number
+}
+
+export type PurityServiceErrorCode = 'rejected' | 'rate_limited' | 'unavailable'
+
+export class PurityServiceError extends Error {
+  readonly code: PurityServiceErrorCode
+  readonly status?: number
+
+  constructor(
+    message: string,
+    code: PurityServiceErrorCode,
+    status?: number,
+  ) {
+    super(message)
+    this.code = code
+    this.status = status
+    this.name = 'PurityServiceError'
+  }
+}
 
 function isLanguage(value: unknown): value is Language {
   return value === 'es' || value === 'en' || value === 'fr' || value === 'pt'
 }
 
-function preservePlaceName(value: string) {
-  const normalized = value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-  return ['murcielago', 'malecon escenico', 'santa marianita', 'san mateo', 'tarqui', 'manta']
-    .some((name) => normalized.includes(name))
-}
-
-async function translateInBrowser(
-  text: string,
-  sourceLang: Language,
-  location?: string | null,
-): Promise<{ translations: Record<Language, string>; locations: Partial<Record<Language, string>> } | null> {
-  const languages: Language[] = ['es', 'en', 'fr', 'pt']
-  const translations: Partial<Record<Language, string>> = { [sourceLang]: text }
-  const locations: Partial<Record<Language, string>> = {}
-  const keepLocation = Boolean(location && preservePlaceName(location))
-  if (location) {
-    if (keepLocation) Object.assign(locations, Object.fromEntries(languages.map((language) => [language, location])))
-    else locations[sourceLang] = location
-  }
-  const controller = new AbortController()
-  const timeout = window.setTimeout(() => controller.abort(), 3500)
-  try {
-    const targets = languages.filter((language) => language !== sourceLang)
-    const work = targets.flatMap((language) => [
-      requestBrowserTranslation(text, sourceLang, language, controller.signal).then((value) => { translations[language] = value }),
-      ...(location && !keepLocation
-        ? [requestBrowserTranslation(location, sourceLang, language, controller.signal).then((value) => { locations[language] = value })]
-        : []),
-    ])
-    const results = await Promise.allSettled(work)
-    if (results.some((result) => result.status === 'rejected')) return null
-    return { translations: translations as Record<Language, string>, locations }
-  } catch {
-    return null
-  } finally {
-    window.clearTimeout(timeout)
-  }
-}
-
-async function requestBrowserTranslation(text: string, sourceLang: Language, language: Language, signal: AbortSignal) {
-  const endpoint = new URL('https://api.mymemory.translated.net/get')
-  endpoint.searchParams.set('q', text)
-  endpoint.searchParams.set('langpair', `${sourceLang}|${language}`)
-  const response = await fetch(endpoint, { signal })
-  if (!response.ok) throw new Error('Translation unavailable')
-  const result = await response.json()
-  const value = result.responseData?.translatedText
-  if (result.responseStatus !== 200 || typeof value !== 'string' || !value.trim()) throw new Error('Translation unavailable')
-  return value.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").trim()
-}
-
-async function saveActTranslations(act: PurityAct, fallback: { translations: Record<Language, string>; locations: Partial<Record<Language, string>> }) {
-  const { error } = await requireSupabase()
-    .from('purity_acts')
-    .update({ translations: { ...fallback.translations, locations: fallback.locations } })
-    .eq('id', act.id)
-    .eq('caption', act.caption)
-  if (error) return
-}
-
-function requestActTranslations(act: PurityAct) {
-  const client = requireSupabase()
-  void (async () => {
-    const { error } = await client.functions.invoke('translate-content', {
-      body: {
-        table: 'purity_acts',
-        id: act.id,
-        text: act.caption,
-        location: act.location,
-        sourceLang: act.source_lang,
-      },
-      timeout: 4000,
-    })
-    if (error) {
-      const fallback = await translateInBrowser(act.caption, act.source_lang, act.location)
-      if (fallback) await saveActTranslations(act, fallback)
+async function parseFunctionError(error: unknown): Promise<PurityServiceError> {
+  const context = (error as { context?: unknown } | null)?.context
+  let status: number | undefined
+  let payload: Record<string, unknown> = {}
+  if (context && typeof context === 'object' && 'status' in context) {
+    status = Number((context as Response).status) || undefined
+    if (typeof (context as Response).json === 'function') {
+      try {
+        const value: unknown = await (context as Response).json()
+        if (value && typeof value === 'object') payload = value as Record<string, unknown>
+      } catch {
+        payload = {}
+      }
     }
-  })().catch(() => undefined)
+  }
+
+  const responseCode = String(payload.error ?? payload.code ?? '')
+  const code: PurityServiceErrorCode = status === 422 || responseCode === 'rejected'
+    ? 'rejected'
+    : status === 429 || responseCode === 'rate_limited'
+      ? 'rate_limited'
+      : 'unavailable'
+  const message = typeof payload.message === 'string' && payload.message.trim()
+    ? payload.message.trim()
+    : ''
+  return new PurityServiceError(message, code, status)
+}
+
+async function invokeFunction<T>(name: string, body: Record<string, unknown>, timeoutMs = 12_000): Promise<T> {
+  const { data, error } = await requireSupabase().functions.invoke(name, { body, timeout: timeoutMs })
+  if (error) throw await parseFunctionError(error)
+  if (!data || typeof data !== 'object') throw new PurityServiceError('', 'unavailable')
+  return data as T
+}
+
+export async function suggestPurityAct(thumbnailBase64: string, language: Language): Promise<PurityActSuggestion> {
+  const result = await invokeFunction<PurityActSuggestion>('suggest-purity-act', {
+    thumbnailBase64,
+    lang: isLanguage(language) ? language : 'es',
+  }, 7_000)
+  if (typeof result.approved !== 'boolean' || typeof result.suggestedCaption !== 'string') {
+    throw new PurityServiceError('', 'unavailable')
+  }
+  return result
 }
 
 export async function fetchActs(category?: PurityCategory): Promise<PurityAct[]> {
@@ -101,38 +103,20 @@ export async function fetchActs(category?: PurityCategory): Promise<PurityAct[]>
   return (data ?? []) as PurityAct[]
 }
 
-export async function uploadPurityPhoto(blob: Blob): Promise<string> {
-  const client = requireSupabase()
-  const extension = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg'
-  const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${extension}`
-  const { error } = await client.storage.from('purity-photos').upload(path, blob, {
-    contentType: blob.type || 'image/jpeg',
-    cacheControl: '31536000',
-    upsert: false,
-  })
-  if (error) throw error
-  return client.storage.from('purity-photos').getPublicUrl(path).data.publicUrl
-}
-
-export async function createPurityAct(payload: PurityActInsert, language: Language = 'es'): Promise<PurityAct> {
-  const sourceLang = isLanguage(payload.source_lang) ? payload.source_lang : language
-  const initialTranslations = {
-    ...(payload.translations ?? {}),
-    [sourceLang]: payload.caption,
-    locations: {
-      ...(payload.translations?.locations ?? {}),
-      ...(payload.location ? { [sourceLang]: payload.location } : {}),
-    },
-  }
-  const { data, error } = await requireSupabase()
-    .from('purity_acts')
-    .insert({ ...payload, source_lang: sourceLang, translations: initialTranslations })
-    .select('*')
-    .single()
-  if (error) throw error
-  const act = data as PurityAct
-  requestActTranslations(act)
-  return act
+export async function createPurityAct(input: CreatePurityActInput, language: Language = 'es'): Promise<PurityAct> {
+  const sourceLang = isLanguage(language) ? language : 'es'
+  const result = await invokeFunction<{ act: PurityAct }>('publish-purity-act', {
+    imageBase64: input.imageBase64,
+    thumbnailBase64: input.thumbnailBase64,
+    authorName: input.author_name.trim().slice(0, 28),
+    authorColor: input.author_color,
+    category: input.category,
+    caption: input.caption.trim(),
+    location: input.location?.trim() || null,
+    sourceLang,
+  }, 20_000)
+  if (!result.act?.id) throw new PurityServiceError('', 'unavailable')
+  return result.act
 }
 
 export async function upvotePurityAct(actId: string): Promise<number> {

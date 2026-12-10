@@ -10,7 +10,7 @@ import ToastStack, { type ToastItem } from './components/ToastStack'
 import { useLanguage } from './i18n/LanguageContext'
 import { getYetiIdentity, renameYetiIdentity } from './lib/yetiIdentity'
 import { isSupabaseConfigured } from './lib/supabase'
-import { createPurityAct, fetchActs, subscribeToPurityActs, upvotePurityAct, uploadPurityPhoto } from './services/purityService'
+import { createPurityAct, fetchActs, subscribeToPurityActs, upvotePurityAct } from './services/purityService'
 import type { ActTranslations, Language, PurityAct, PurityCategory } from './types/purity'
 
 const UPVOTES_KEY = 'yetipure-upvotes'
@@ -162,14 +162,14 @@ export default function App() {
   }
 
   const handlePublish = async (draft: PurityActDraft) => {
-    const imageUrl = await uploadPurityPhoto(draft.file)
     const saved = await createPurityAct({
       author_name: draft.authorName,
       author_color: identity.color,
       category: draft.category as PurityCategory,
       caption: draft.caption,
       location: draft.location || null,
-      image_url: imageUrl,
+      imageBase64: draft.imageBase64,
+      thumbnailBase64: draft.thumbnailBase64,
     }, language)
     setActs((items) => mergeActList(items, [saved]))
     setComposerOpen(false)

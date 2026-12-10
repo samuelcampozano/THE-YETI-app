@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { MapPin, Snowflake, X } from 'lucide-react'
+import { Leaf, MapPin, Snowflake, X } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 
 type Props = {
@@ -18,6 +18,7 @@ type Props = {
   location?: string | null
   originalLocation?: string | null
   translatedLocation?: string | null
+  impactBadge?: string | null
   upvotes: number
   isUpvoted: boolean
   onUpvote: () => void
@@ -27,6 +28,7 @@ type Props = {
 export default function PhotoLightbox({
   actId, imageUrl, author, caption, originalCaption, sourceLanguage, language,
   hasTranslation, showOriginal, onToggleOriginal, location, originalLocation, translatedLocation, upvotes, isUpvoted, onUpvote, onClose,
+  impactBadge,
 }: Props) {
   const { t } = useLanguage()
   const reducedMotion = useReducedMotion()
@@ -86,6 +88,7 @@ export default function PhotoLightbox({
             </button>}
           </div>
           {displayedLocation && <p style={{ display: 'flex', alignItems: 'center', gap: 5, margin: '12px 0 16px', color: '#6e91a9', fontSize: 12 }}><MapPin size={14} />{displayedLocation}</p>}
+          {impactBadge && <p className="impact-badge photo-impact-badge" data-testid="impact-badge" role="note" aria-label={`${t('impact.label')}: ${impactBadge}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, margin: '0 0 16px', padding: '7px 11px', border: '1px solid #b5eadb', borderRadius: 999, background: 'rgba(236, 253, 245, .95)', color: '#15755e', fontSize: 11, fontWeight: 800 }}><Leaf size={13} aria-hidden="true" />{impactBadge}</p>}
           <button type="button" className={`soft-button pure-button ${isUpvoted ? 'selected' : ''}`} aria-pressed={isUpvoted} disabled={isUpvoted} onClick={onUpvote}>
             <Snowflake size={16} fill={isUpvoted ? 'currentColor' : 'none'} />{isUpvoted ? t('pure') : t('stayPure')}<span className="pure-count">{upvotes.toLocaleString()}</span>
           </button>

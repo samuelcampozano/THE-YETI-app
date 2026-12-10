@@ -4,6 +4,7 @@ import { Languages, LoaderCircle, Send } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { getYetiIdentity } from '../lib/yetiIdentity'
 import { createPurityComment, fetchPurityComments, subscribeToPurityComments } from '../services/commentService'
+import { PurityServiceError } from '../services/purityService'
 import type { PurityComment } from '../types/purity'
 
 type Props = {
@@ -110,8 +111,10 @@ export default function CommentsPanel({ actId, onCountChange, onLiveComment }: P
       })
       addComment(comment)
       setDraft('')
-    } catch {
-      setError(t('comments.sendError'))
+    } catch (reason) {
+      setError(reason instanceof PurityServiceError && reason.message
+        ? reason.message
+        : t('comments.sendError'))
     } finally {
       setSending(false)
     }
