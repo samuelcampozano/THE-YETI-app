@@ -1,6 +1,7 @@
 import { callCerebrasStructured, decodeImageDataUri, errorResponse, hasAllLocales, isCerebrasConfigured, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
 import { authServiceError, enforceAiQuota, estimateCerebrasCost, quotaResponseData, recordAiUsageTokens, requireAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
+import { archivePurityProof } from '../_shared/walrus.ts'
 
 const locales = ['es', 'en', 'fr', 'pt'] as const
 const categories = ['clean_water', 'beach_street', 'zero_waste', 'good_deed'] as const
@@ -65,6 +66,58 @@ async function removePhoto(url: string, key: string, path: string) {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
     signal: AbortSignal.timeout(4_000),
   }).catch(() => undefined)
+}
+
+function toHex(bytes: Uint8Array) {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function makeProofHash(imageUrl: string, caption: string, location: string | null, createdAt: string) {
+  const canonical = `${imageUrl}\n${caption}\n${location ?? ''}\n${createdAt}`
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical))
+  return toHex(new Uint8Array(digest))
+}
+
+function scheduleWalrusArchive(
+  config: ReturnType<typeof readSupabaseConfig>,
+  proof: {
+    actId: string
+    proofSha256: string
+    category: string
+    impactBadges: Record<string, string>
+    translations: Record<string, unknown>
+  },
+) {
+  const task = archivePurityProof({
+    act_id: proof.actId,
+    proof_sha256: proof.proofSha256,
+    category: proof.category,
+    impact_badges: proof.impactBadges,
+    translations: proof.translations,
+  }).then(async (blobId) => {
+    if (!blobId) return
+    await fetch(`${config.url}/rest/v1/purity_acts?id=eq.${encodeURIComponent(proof.actId)}`, {
+      method: 'PATCH',
+      headers: {
+        apikey: config.serviceKey,
+        Authorization: `Bearer ${config.serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({ walrus_blob_id: blobId }),
+      signal: AbortSignal.timeout(3_000),
+    }).catch(() => undefined)
+  }).catch(() => undefined)
+
+  const runtime = (globalThis as typeof globalThis & {
+    EdgeRuntime?: { waitUntil?: (pending: Promise<unknown>) => void }
+  }).EdgeRuntime
+  try {
+    if (runtime?.waitUntil) runtime.waitUntil(task)
+    else void task
+  } catch {
+    void task
+  }
 }
 
 Deno.serve(async (request) => {
@@ -177,8 +230,10 @@ Deno.serve(async (request) => {
   }
 
   const actId = crypto.randomUUID()
+  const createdAt = new Date().toISOString()
   const storagePath = `acts/${actId}.jpg`
   const imageUrl = `${config.url}/storage/v1/object/public/purity-photos/${storagePath}`
+  const proofSha256 = await makeProofHash(imageUrl, caption, location || null, createdAt)
   try {
     await uploadPhoto(config.url, config.serviceKey, storagePath, photo.bytes)
   } catch {
@@ -203,11 +258,13 @@ Deno.serve(async (request) => {
         caption,
         location: location || null,
         image_url: imageUrl,
+        created_at: createdAt,
         upvotes: 0,
         source_lang: language,
         translations,
         impact_badges: impactBadges,
         ai_verified: true,
+        proof_sha256: proofSha256,
       }),
       signal: AbortSignal.timeout(8_000),
     })
@@ -215,6 +272,13 @@ Deno.serve(async (request) => {
     const rows = await insertResponse.json() as Array<Record<string, unknown>>
     const act = rows[0]
     if (!act) throw new Error('Act insert returned no row.')
+    scheduleWalrusArchive(config, {
+      actId,
+      proofSha256,
+      category: decision.resolved_category,
+      impactBadges,
+      translations,
+    })
     return usageResponse(request, { act, remainingQuota: quotaResponseData(quota), latencyMs: Math.round(performance.now() - startedAt) }, 201, result.usage)
   } catch {
     await removePhoto(config.url, config.serviceKey, storagePath)

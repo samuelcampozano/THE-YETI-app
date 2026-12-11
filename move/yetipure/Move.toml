@@ -1,0 +1,6 @@
+[package]
+name = "yetipure"
+edition = "2024"
+
+[addresses]
+yetipure = "0x0"

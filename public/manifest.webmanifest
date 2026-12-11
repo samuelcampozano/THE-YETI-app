@@ -1,0 +1,18 @@
+{
+  "name": "YetiPure — Proof of Purity",
+  "short_name": "YetiPure",
+  "description": "Small good acts, shared across the Yeti community.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F0F9FF",
+  "theme_color": "#0EA5E9",
+  "icons": [
+    {
+      "src": "./yeti-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
