@@ -74,6 +74,10 @@ export function readSupabaseConfig() {
   return { url: url.replace(/\/$/, ''), serviceKey }
 }
 
+export function isCerebrasConfigured() {
+  return Boolean(Deno.env.get('CEREBRAS_API_KEY')?.trim())
+}
+
 export async function callCerebrasStructured<T>(input: StructuredCall): Promise<StructuredResult<T>> {
   const apiKey = Deno.env.get('CEREBRAS_API_KEY')
   if (!apiKey) throw new CerebrasError('Cerebras service is unavailable.')

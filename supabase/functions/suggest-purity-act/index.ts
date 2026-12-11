@@ -1,4 +1,4 @@
-import { callCerebrasStructured, decodeImageDataUri, errorResponse, isLanguage, messageForLanguage, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
+import { callCerebrasStructured, decodeImageDataUri, errorResponse, isCerebrasConfigured, isLanguage, messageForLanguage, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
 import { authServiceError, enforceAiQuota, estimateCerebrasCost, quotaResponseData, recordAiUsageTokens, requireAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
 
@@ -37,6 +37,7 @@ Deno.serve(async (request) => {
   if (!thumbnail || thumbnail.bytes.length > 45 * 1024) {
     return jsonResponse(request, { error: 'invalid_image', message: 'Choose a clear photo under 45 KB.' }, 400)
   }
+  if (!isCerebrasConfigured()) return errorResponse(request, language, 503)
 
   const quotaResult = await enforceAiQuota(request, auth.yeti.user.id, 'suggest')
   if (!quotaResult.ok) return quotaResult.response

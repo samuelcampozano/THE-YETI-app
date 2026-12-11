@@ -1,4 +1,4 @@
-import { callCommentModel, errorResponse, hasAllLocales, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse, validUuid } from '../_shared/cerebras.ts'
+import { callCommentModel, errorResponse, hasAllLocales, isCerebrasConfigured, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse, validUuid } from '../_shared/cerebras.ts'
 import { authServiceError, enforceAiQuota, estimateCerebrasCost, quotaResponseData, recordAiUsageTokens, requireAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
 
@@ -58,6 +58,7 @@ Deno.serve(async (request) => {
   if (!isLanguage(input.sourceLang)) return jsonResponse(request, { error: 'invalid_language' }, 400)
   if (!validUuid(input.actId)) return jsonResponse(request, { error: 'invalid_post' }, 400)
   if (body.length < 2 || body.length > 280) return jsonResponse(request, { error: 'invalid_comment' }, 400)
+  if (!isCerebrasConfigured()) return errorResponse(request, language, 503)
 
   let config: ReturnType<typeof readSupabaseConfig>
   try { config = readSupabaseConfig() } catch { return errorResponse(request, language) }

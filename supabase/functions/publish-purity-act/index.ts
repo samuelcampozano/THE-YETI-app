@@ -1,4 +1,4 @@
-import { callCerebrasStructured, decodeImageDataUri, errorResponse, hasAllLocales, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
+import { callCerebrasStructured, decodeImageDataUri, errorResponse, hasAllLocales, isCerebrasConfigured, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse } from '../_shared/cerebras.ts'
 import { authServiceError, enforceAiQuota, estimateCerebrasCost, quotaResponseData, recordAiUsageTokens, requireAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
 
@@ -96,6 +96,7 @@ Deno.serve(async (request) => {
   if (!thumbnail || thumbnail.mimeType !== 'image/jpeg' || thumbnail.bytes.length > 45 * 1024) {
     return jsonResponse(request, { error: 'invalid_thumbnail' }, 400)
   }
+  if (!isCerebrasConfigured()) return errorResponse(request, language, 503)
 
   const quotaResult = await enforceAiQuota(request, auth.yeti.user.id, 'post')
   if (!quotaResult.ok) return quotaResult.response
