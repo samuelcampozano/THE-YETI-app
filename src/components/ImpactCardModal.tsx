@@ -36,6 +36,16 @@ function loadImage(src: string) {
   })
 }
 
+function drawFittedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, font: string, minSize: number) {
+  const match = font.match(/(\d+(?:\.\d+)?)px/)
+  const requestedSize = match ? Number(match[1]) : 24
+  for (let size = requestedSize; size > minSize; size -= 1) {
+    ctx.font = font.replace(/\d+(?:\.\d+)?px/, `${size}px`)
+    if (ctx.measureText(text).width <= maxWidth) break
+  }
+  ctx.fillText(text, x, y, maxWidth)
+}
+
 export default function ImpactCardModal({ open, onClose, handle, points, acts, rank, badgeObjectId, address }: Props) {
   const { t } = useLanguage()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -97,10 +107,9 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
         ctx.fillStyle = '#0C2D48'
         ctx.font = '700 58px Arial, sans-serif'
         ctx.letterSpacing = '0px'
-        ctx.fillText(t('impactCard.title'), 112, 322, 820)
+        drawFittedText(ctx, t('impactCard.title'), 112, 322, 820, '700 58px Arial, sans-serif', 35)
         ctx.fillStyle = '#476B8A'
-        ctx.font = '700 33px Arial, sans-serif'
-        ctx.fillText(handle || 'Yeti', 112, 400, 820)
+        drawFittedText(ctx, handle || 'Yeti', 112, 400, 820, '700 33px Arial, sans-serif', 22)
 
         ctx.fillStyle = '#0EA5E9'
         roundedRect(ctx, 112, 448, 856, 164, 30)
@@ -108,8 +117,7 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
         ctx.fillStyle = '#FFFFFF'
         ctx.font = '800 23px Arial, sans-serif'
         ctx.fillText(t('impactCard.rank'), 148, 494)
-        ctx.font = '700 36px Arial, sans-serif'
-        ctx.fillText(rank, 148, 550, 760)
+        drawFittedText(ctx, rank, 148, 550, 760, '700 36px Arial, sans-serif', 23)
 
         const metrics = [
           { label: t('impactCard.points'), value: points.toLocaleString() },
@@ -139,7 +147,7 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
         ctx.stroke()
         ctx.fillStyle = '#15755E'
         ctx.font = '800 24px Arial, sans-serif'
-        ctx.fillText(badgeText, 144, 908, 780)
+        drawFittedText(ctx, badgeText, 144, 908, 780, '800 24px Arial, sans-serif', 16)
         if (address) {
           const shortened = `${address.slice(0, 8)}…${address.slice(-6)}`
           ctx.fillStyle = '#66859B'

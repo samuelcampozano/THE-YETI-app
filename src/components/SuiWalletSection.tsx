@@ -460,7 +460,6 @@ export default function SuiWalletSection() {
             </button>
             {badgeObjectId && <>
               <a href={`https://suiscan.xyz/testnet/object/${encodeURIComponent(badgeObjectId)}`} target="_blank" rel="noreferrer" style={{ color: '#087CAD', fontSize: 10, fontWeight: 800, overflowWrap: 'anywhere' }}>{t('sui.badgeExplorer')} · {shortAddress(badgeObjectId)} <ExternalLink size={11} /></a>
-              <button type="button" onClick={() => setImpactCardOpen(true)} style={{ ...buttonStyle, width: '100%' }}><Sparkles size={14} />{t('impactCard.open')}</button>
             </>}
           </section>}
         </div>
@@ -478,6 +477,8 @@ export default function SuiWalletSection() {
           ) : <p style={feedbackStyle}>{t('sui.walletsUnavailable')}</p>)}
         </div>
       )}
+
+      {session && profile && <button data-testid="impact-card-open" type="button" onClick={() => setImpactCardOpen(true)} style={{ ...buttonStyle, width: '100%', marginTop: 11 }}><Sparkles size={14} />{t('impactCard.open')}</button>}
 
       {notice && <p role="status" style={{ ...feedbackStyle, color: '#15755E' }}>{t(notice)}</p>}
       {error && <p role="alert" style={{ ...feedbackStyle, color: '#B54758' }}>{t(error)}</p>}

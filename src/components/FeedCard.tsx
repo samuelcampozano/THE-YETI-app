@@ -65,11 +65,14 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
   const [deleted, setDeleted] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [upvoting, setUpvoting] = useState(false)
+  const [optimisticVote, setOptimisticVote] = useState<{ liked: boolean; count: number } | null>(null)
   const [authorSuiAddress, setAuthorSuiAddress] = useState<string | null>(null)
   const [authorSuiNetwork, setAuthorSuiNetwork] = useState<'testnet' | 'mainnet' | undefined>(undefined)
   const resumeUpvote = useRef(false)
   const initials = act.author_name.slice(0, 1).toUpperCase()
   const hasLiked = user && !authLoading ? likedActIds.has(act.id) : isUpvoted
+  const displayedVote = optimisticVote ?? { liked: Boolean(hasLiked), count: act.upvotes }
+  const deepLinked = new URLSearchParams(window.location.search).get('act') === act.id
   const sourceLanguage = act.source_lang || 'es'
   const translatedCaption = act.translations?.[language]
   const translatedLocation = act.translations?.locations?.[language]
@@ -89,6 +92,12 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
     }).catch(() => undefined)
     return () => { active = false }
   }, [act.id])
+
+  useEffect(() => {
+    if (optimisticVote && optimisticVote.count === act.upvotes && optimisticVote.liked === Boolean(hasLiked)) {
+      setOptimisticVote(null)
+    }
+  }, [act.upvotes, hasLiked, optimisticVote])
 
   useEffect(() => {
     let active = true
@@ -111,7 +120,10 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
   useEffect(() => {
     if (!user || !resumeUpvote.current) return
     resumeUpvote.current = false
-    onUpvote(act.id)
+    const previous = { liked: Boolean(hasLiked), count: act.upvotes }
+    setOptimisticVote({ liked: !previous.liked, count: Math.max(0, previous.count + (previous.liked ? -1 : 1)) })
+    setUpvoting(true)
+    void Promise.resolve(onUpvote(act.id)).catch(() => setOptimisticVote(previous)).finally(() => setUpvoting(false))
   }, [act.id, onUpvote, user])
 
   const handleUpvote = () => {
@@ -121,9 +133,12 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
       return
     }
     if (upvoting) return
+    const previous = displayedVote
+    const next = { liked: !previous.liked, count: Math.max(0, previous.count + (previous.liked ? -1 : 1)) }
+    setOptimisticVote(next)
     setUpvoting(true)
-    void Promise.resolve(onUpvote(act.id)).finally(() => setUpvoting(false))
-    if (!hasLiked) void confetti({ particleCount: 13, spread: 34, startVelocity: 18, gravity: 1.1, scalar: .65, origin: { x: .72, y: .78 }, colors: ['#38BDF8', '#BAE6FD', '#FFFFFF'] })
+    void Promise.resolve(onUpvote(act.id)).catch(() => setOptimisticVote(previous)).finally(() => setUpvoting(false))
+    if (!previous.liked) void confetti({ particleCount: 13, spread: 34, startVelocity: 18, gravity: 1.1, scalar: .65, origin: { x: .72, y: .78 }, colors: ['#38BDF8', '#BAE6FD', '#FFFFFF'] })
   }
 
   const handleDelete = async () => {
@@ -141,7 +156,7 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
 
   if (deleted) return null
   return (
-    <motion.article id={`act-${act.id}`} data-act-id={act.id} className="feed-card glass-card" layout initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .32, ease: 'easeOut' }}>
+    <motion.article id={`act-${act.id}`} data-act-id={act.id} className={`feed-card glass-card${deepLinked ? ' deep-link-target' : ''}`} layout initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0, boxShadow: deepLinked ? '0 0 0 4px rgba(14,165,233,.25), 0 16px 42px rgba(56,142,190,.16)' : '0 0 0 0 rgba(14,165,233,0)' }} transition={{ duration: .32, ease: 'easeOut' }}>
       <div className="feed-photo-wrap">
         {!loaded && <div className="photo-shimmer" />}
         <button type="button" className="feed-photo-trigger" aria-label={t('lightbox.photoAlt')} onClick={() => setLightboxOpen(true)} style={{ width: '100%', height: '100%', display: 'block', padding: 0, border: 0, background: 'transparent', cursor: 'zoom-in' }}>
@@ -170,8 +185,8 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
         {proofAvailable && <button type="button" data-testid="proof-details-trigger" onClick={() => setProofOpen(true)} aria-label={t('sui.proofTitle')} title={t('sui.proofTitle')} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, margin: '0 0 12px 6px', padding: '6px 10px', border: '1px solid #CDEAF7', borderRadius: 999, background: 'rgba(240,249,255,.9)', color: '#087CAD', fontSize: 10, fontWeight: 800 }}><ShieldCheck size={12} aria-hidden="true" />{t('sui.proofVerified')}</button>}
         <div className="feed-actions">
           <div className="feed-action-buttons">
-            <button type="button" data-testid="feed-upvote" className={`soft-button pure-button ${hasLiked ? 'selected' : ''}`} aria-pressed={Boolean(hasLiked)} onClick={handleUpvote} disabled={upvoting}>
-              <Snowflake size={15} fill={hasLiked ? 'currentColor' : 'none'} />{hasLiked ? t('pure') : t('stayPure')}
+            <button type="button" data-testid="feed-upvote" className={`soft-button pure-button ${displayedVote.liked ? 'selected' : ''}`} aria-pressed={displayedVote.liked} onClick={handleUpvote} disabled={upvoting}>
+              <motion.span animate={{ scale: upvoting ? [1, 1.35, 1] : 1 }} transition={{ duration: .3 }} style={{ display: 'inline-flex' }}><Snowflake size={15} fill={displayedVote.liked ? 'currentColor' : 'none'} /></motion.span>{displayedVote.liked ? t('pure') : t('stayPure')}
             </button>
             <button
               type="button"
@@ -184,7 +199,7 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
             </button>
             <ShareButton actId={act.id} caption={displayedCaption} onToast={onShareToast} />
           </div>
-          <span className="pure-count"><Snowflake size={12} /> {act.upvotes.toLocaleString()}</span>
+          <span className="pure-count"><Snowflake size={12} /> {displayedVote.count.toLocaleString()}</span>
         </div>
         <AnimatePresence initial={false}>
           {commentsOpen && <CommentsPanel key={act.id} actId={act.id} onCountChange={setCommentCount} onLiveComment={onLiveComment} />}
@@ -207,8 +222,8 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
           originalLocation={act.location}
           translatedLocation={translatedLocation}
           impactBadge={impactBadge}
-          upvotes={act.upvotes}
-          isUpvoted={Boolean(hasLiked)}
+          upvotes={displayedVote.count}
+          isUpvoted={displayedVote.liked}
           onUpvote={handleUpvote}
           onClose={() => setLightboxOpen(false)}
         />}
@@ -223,8 +238,8 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
         network={authorSuiNetwork}
         authorSuiAddress={authorSuiAddress}
         verified={act.ai_verified === true}
-        upvotes={act.upvotes}
-        isUpvoted={Boolean(hasLiked)}
+        upvotes={displayedVote.count}
+        isUpvoted={displayedVote.liked}
         onUpvote={handleUpvote}
         actId={act.id}
         category={act.category}

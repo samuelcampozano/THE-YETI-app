@@ -36,6 +36,7 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
   const { language, t } = useLanguage()
   const { user, profile, quota, openAuthModal, updateProfile, refreshQuota } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
+  const previewUrlRef = useRef('')
   const resumeSuggestion = useRef(false)
   const [photo, setPhoto] = useState<File | null>(null)
   const [media, setMedia] = useState<{ imageBase64: string; thumbnailBase64: string } | null>(null)
@@ -48,6 +49,7 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
   const [preparing, setPreparing] = useState(false)
+  const [publishStage, setPublishStage] = useState<'checking' | 'publishing'>('checking')
   const [suggesting, setSuggesting] = useState(false)
   const [suggestionNotice, setSuggestionNotice] = useState('')
   const [error, setError] = useState('')
@@ -67,11 +69,21 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
   }, [open, busy, onClose])
 
   useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-  }, [previewUrl])
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+  }, [])
+
+  const replacePreview = (nextUrl: string) => {
+    if (previewUrlRef.current && previewUrlRef.current !== nextUrl) URL.revokeObjectURL(previewUrlRef.current)
+    previewUrlRef.current = nextUrl
+    setPreviewUrl(nextUrl)
+  }
 
   const choosePhoto = async (file?: File) => {
     if (!file) return
+    const localPreview = URL.createObjectURL(file)
+    replacePreview(localPreview)
+    setPhoto(file)
+    setMedia(null)
     setError('')
     setSuggestionNotice('')
     setPreparing(true)
@@ -79,11 +91,11 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
       const prepared = await preparePurityMedia(file)
       setPhoto(prepared.imageFile)
       setMedia({ imageBase64: prepared.imageBase64, thumbnailBase64: prepared.thumbnailBase64 })
-      setPreviewUrl(URL.createObjectURL(prepared.imageFile))
+      if (prepared.imageFile !== file) {
+        const optimizedPreview = URL.createObjectURL(prepared.imageFile)
+        replacePreview(optimizedPreview)
+      }
     } catch {
-      setPhoto(null)
-      setMedia(null)
-      setPreviewUrl('')
       setError(t('composer.errors.imageRequired'))
     } finally {
       setPreparing(false)
@@ -157,7 +169,9 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setDragging(false)
-    void choosePhoto(event.dataTransfer.files[0])
+    const file = [...event.dataTransfer.files].find((item) => item.type.startsWith('image/'))
+    if (file) void choosePhoto(file)
+    else setError(t('composer.errors.imageRequired'))
   }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -177,7 +191,9 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
     }
     const cleanName = draftName.trim() || profile?.handle || authorName
     setBusy(true)
+    setPublishStage('checking')
     setError('')
+    const publishTimer = window.setTimeout(() => setPublishStage('publishing'), 900)
     try {
       if (cleanName !== profile?.handle) {
         await updateProfile({ handle: cleanName })
@@ -191,19 +207,21 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
         location: location.trim(),
         authorName: cleanName,
       })
+      window.clearTimeout(publishTimer)
       setPublished(true)
       window.setTimeout(() => {
         setPublished(false)
         setBusy(false)
         setPhoto(null)
         setMedia(null)
-        setPreviewUrl('')
+        replacePreview('')
         setCategory(null)
         setCaption('')
         setLocation('')
         onClose()
       }, 950)
     } catch (reason) {
+      window.clearTimeout(publishTimer)
       setBusy(false)
       const message = reason instanceof PurityServiceError && (reason.code === 'rejected' || reason.code === 'rate_limited')
         ? reason.message || (reason.code === 'rate_limited' ? t('composer.rateLimited') : t('composer.suggestionRejected'))
@@ -215,9 +233,9 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
   }
 
   const removePhoto = () => {
+    replacePreview('')
     setPhoto(null)
     setMedia(null)
-    setPreviewUrl('')
     setSuggestionNotice('')
   }
 
@@ -253,8 +271,8 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
             <form onSubmit={submit}>
               <div
                 className={`composer-dropzone${dragging ? ' is-dragging' : ''}${previewUrl ? ' has-photo' : ''}`}
-                onDragOver={(event) => { event.preventDefault(); setDragging(true) }}
-                onDragLeave={() => setDragging(false)}
+                onDragOver={(event) => { event.preventDefault(); if (!busy && !preparing) setDragging(true) }}
+                onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
                 onDrop={onDrop}
               >
                 {previewUrl ? (
@@ -277,7 +295,7 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
                 {t('composer.quotaPosts', { remaining: quota.remaining.post, limit: quota.limits.post })} · {t('composer.quotaSuggestions', { remaining: quota.remaining.suggest, limit: quota.limits.suggest })}
               </p>}
               {suggestionNotice && <p className="composer-suggestion-notice" role="status" style={{ margin: '8px 0 0', color: '#53758a', fontSize: 12 }}>{suggestionNotice}</p>}
-              {preparing && <p role="status" style={{ margin: '8px 0 0', color: '#53758a', fontSize: 12 }}>{t('composer.preparingPhoto')}</p>}
+              {preparing && <p role="status" style={{ margin: '8px 0 0', color: '#53758a', fontSize: 12 }}>{t('composer.progressCompress')}</p>}
 
               <fieldset className="composer-categories" disabled={busy || preparing || suggesting}>
                 <legend>{t('composer.categoryLabel')}</legend>
@@ -318,7 +336,10 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
               </div>
 
               {error && <p className="composer-error" role="alert">{error}</p>}
-              {busy && <div className="composer-progress" aria-label={t('composer.verifying')}><span /></div>}
+              {busy && <div style={{ marginTop: 8 }}>
+                <p role="status" style={{ margin: '0 0 6px', color: '#53758a', fontSize: 12 }}>{t(publishStage === 'checking' ? 'composer.progressChecking' : 'composer.progressPublishing')}</p>
+                <div className="composer-progress" aria-label={t(publishStage === 'checking' ? 'composer.progressChecking' : 'composer.progressPublishing')}><span style={{ width: publishStage === 'checking' ? '52%' : '88%' }} /></div>
+              </div>}
 
               <footer className="composer-modal__footer">
                 <button type="button" className="button-secondary" onClick={onClose} disabled={busy}>{t('composer.cancel')}</button>

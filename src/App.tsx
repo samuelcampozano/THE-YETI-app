@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Search, SlidersHorizontal } from 'lucide-react'
 import CategoryBar, { type Category } from './components/CategoryBar'
 import ComposerModal, { type PurityActDraft } from './components/ComposerModal'
 import FeedGrid from './components/FeedGrid'
@@ -8,6 +9,7 @@ import Leaderboard from './components/Leaderboard'
 import Navbar from './components/Navbar'
 import SnowParticles from './components/SnowParticles'
 import ToastStack, { type ToastItem } from './components/ToastStack'
+import WelcomeGuideStrip from './components/WelcomeGuideStrip'
 import { useLanguage } from './i18n/LanguageContext'
 import { isSupabaseConfigured } from './lib/supabase'
 import { useAuth } from './contexts/AuthContext'
@@ -58,10 +60,13 @@ export default function App() {
   const [acts, setActs] = useState<PurityAct[]>([])
   const [loadingActs, setLoadingActs] = useState(true)
   const [category, setCategory] = useState<Category>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [sortOrder, setSortOrder] = useState<'recent' | 'popular'>('recent')
   const [activeYeti, setActiveYeti] = useState<string | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
   const [celebrationKey, setCelebrationKey] = useState(0)
   const [toasts, setToasts] = useState<ToastItem[]>([])
+  const [deepLinkActId, setDeepLinkActId] = useState(() => new URLSearchParams(window.location.search).get('act'))
   const actsRef = useRef(acts)
   const localUpvoteIds = useRef(new Set<string>())
 
@@ -72,6 +77,17 @@ export default function App() {
   }, [])
 
   useEffect(() => { actsRef.current = acts }, [acts])
+
+  useEffect(() => {
+    if (loadingActs || !deepLinkActId) return
+    const target = acts.find((act) => act.id === deepLinkActId)
+    if (!target) return
+    setCategory('all')
+    setActiveYeti(null)
+    const scrollToAct = () => document.getElementById(`act-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const frame = window.requestAnimationFrame(scrollToAct)
+    return () => window.cancelAnimationFrame(frame)
+  }, [acts, deepLinkActId, loadingActs])
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -111,9 +127,19 @@ export default function App() {
     }
   }, [user?.id, notify, t])
 
-  const visibleActs = useMemo(() => acts.filter((act) =>
-    (category === 'all' || act.category === category) && (!activeYeti || act.author_name === activeYeti),
-  ), [acts, category, activeYeti])
+  const visibleActs = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase(language)
+    return acts.filter((act) => {
+      if (category !== 'all' && act.category !== category) return false
+      if (activeYeti && act.author_name !== activeYeti) return false
+      if (!query) return true
+      return [act.author_name, act.location, act.caption, act.translations?.[language], act.translations?.locations?.[language]]
+        .filter((value): value is string => Boolean(value))
+        .some((value) => value.toLocaleLowerCase(language).includes(query))
+    }).sort((left, right) => sortOrder === 'popular'
+      ? right.upvotes - left.upvotes || Date.parse(right.created_at) - Date.parse(left.created_at)
+      : Date.parse(right.created_at) - Date.parse(left.created_at))
+  }, [acts, category, activeYeti, searchQuery, sortOrder, language])
   const leaders = useMemo(() => {
     const totals = new Map<string, { name: string; color: string; acts: number; upvotes: number; points: number }>()
     for (const act of acts) {
@@ -141,11 +167,12 @@ export default function App() {
       await refreshLikedActIds()
       window.setTimeout(() => localUpvoteIds.current.delete(id), 5000)
       if (result.liked) notify(t('toast.verified'), 'success')
-    } catch {
+    } catch (error) {
       localUpvoteIds.current.delete(id)
       setActs((items) => items.map((act) => act.id === id ? original : act))
       void refreshLikedActIds().catch(() => undefined)
       notify(t('toast.error'))
+      throw error
     }
   }
 
@@ -178,15 +205,39 @@ export default function App() {
     notify(t('toast.liveComment'), 'info')
   }
 
+  const clearDeepLink = () => {
+    const nextUrl = new URL(window.location.href)
+    nextUrl.searchParams.delete('act')
+    window.history.replaceState({}, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`)
+    setDeepLinkActId(null)
+    setActiveYeti(null)
+    setCategory('all')
+  }
+
   return (
     <div id="top" className="app-shell">
       <SnowParticles />
       <div className="page-container">
         <Navbar onPost={handleOpenComposer} />
         <HeroBanner acts={acts.length} verifications={verifications} onPost={handleOpenComposer} celebrationKey={celebrationKey} />
+        <WelcomeGuideStrip />
+        {deepLinkActId && acts.some((act) => act.id === deepLinkActId) && <div style={{ display: 'flex', justifyContent: 'center', margin: '0 0 12px' }}><button type="button" className="soft-button" onClick={clearDeepLink}>{t('share.backToFeed')}</button></div>}
         <main className="feed-layout">
           <section className="feed-main" aria-label={t('globalPurity')}>
             <CategoryBar category={category} onChange={setCategory} />
+            <div className="feed-discovery-controls" style={{ display: 'flex', alignItems: 'center', gap: 9, margin: '0 0 13px', flexWrap: 'wrap' }}>
+              <label className="feed-search-control" style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 210px', minWidth: 0, minHeight: 40, padding: '0 12px', border: '1px solid #CDEAF7', borderRadius: 999, background: 'rgba(255,255,255,.82)', color: '#6B91A8' }}>
+                <Search size={16} aria-hidden="true" />
+                <input data-testid="feed-search" type="search" aria-label={t('feed.searchLabel')} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t('feed.searchPlaceholder')} style={{ width: '100%', minWidth: 0, border: 0, outline: 0, background: 'transparent', color: '#0C2D48', font: 'inherit', fontSize: 12 }} />
+              </label>
+              <label className="feed-sort-control" style={{ display: 'flex', alignItems: 'center', gap: 7, minHeight: 40, padding: '0 11px', border: '1px solid #CDEAF7', borderRadius: 999, background: 'rgba(255,255,255,.82)', color: '#6B91A8' }}>
+                <SlidersHorizontal size={15} aria-hidden="true" />
+                <select data-testid="feed-sort" aria-label={t('feed.sortLabel')} value={sortOrder} onChange={(event) => setSortOrder(event.target.value as 'recent' | 'popular')} style={{ border: 0, outline: 0, background: 'transparent', color: '#476B8A', font: 'inherit', fontSize: 11, fontWeight: 700 }}>
+                  <option value="recent">{t('feed.sortRecent')}</option>
+                  <option value="popular">{t('feed.sortPopular')}</option>
+                </select>
+              </label>
+            </div>
             <FeedGrid loading={loadingActs} acts={visibleActs} upvotedIds={likedActIds} onUpvote={handleUpvote} onLiveComment={handleLiveComment} onShareToast={(message) => notify(message, 'success')} onDelete={(id) => setActs((items) => items.filter((act) => act.id !== id))} />
           </section>
           <aside><Leaderboard leaders={leaders} activeYeti={activeYeti} onSelectYeti={setActiveYeti} onClearFilter={() => setActiveYeti(null)} /></aside>

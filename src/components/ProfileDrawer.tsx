@@ -87,7 +87,7 @@ export default function ProfileDrawer({ open, onClose }: Props) {
             role="dialog" aria-modal="true" aria-labelledby="profile-drawer-title"
             initial={{ x: 28, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 22, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-            style={{ position: 'fixed', zIndex: 80, top: 12, right: 12, bottom: 12, width: 'min(100% - 24px, 390px)', overflowY: 'auto', padding: 22, borderRadius: 26, background: 'rgba(255,255,255,.98)', border: '1px solid #BAE6FD', boxShadow: '0 24px 70px rgba(8,38,62,.25)' }}
+            style={{ position: 'fixed', zIndex: 80, top: 12, right: 12, bottom: 12, width: 'min(100% - 24px, 390px)', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: 22, paddingBottom: 'max(22px, env(safe-area-inset-bottom))', borderRadius: 26, background: 'rgba(255,255,255,.98)', border: '1px solid #BAE6FD', boxShadow: '0 24px 70px rgba(8,38,62,.25)' }}
           >
             <header style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
               <span style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: '50%', background: color, color: '#0C5579' }}><Snowflake size={21} /></span>

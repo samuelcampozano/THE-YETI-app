@@ -33,7 +33,10 @@ async function copyLink(value: string) {
 export default function ShareButton({ actId, caption, onToast }: Props) {
   const { t } = useLanguage()
   const [notice, setNotice] = useState('')
-  const shareUrl = `${window.location.origin}${window.location.pathname}#act-${encodeURIComponent(actId)}`
+  const shareTarget = new URL(window.location.href)
+  shareTarget.searchParams.set('act', actId)
+  shareTarget.hash = ''
+  const shareUrl = shareTarget.toString()
 
   const announce = (message: string) => {
     onToast?.(message)
