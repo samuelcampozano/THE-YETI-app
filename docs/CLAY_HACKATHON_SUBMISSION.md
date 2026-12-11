@@ -6,6 +6,7 @@ Use this copy-ready project brief for the CLAY submission. The package, registry
 
 **Project title:** YetiPure — Proof of Purity
 **Website:** https://samuelcampozano.github.io/THE-YETI-app/
+**Guided judge tour:** https://samuelcampozano.github.io/THE-YETI-app/?tour=1
 **Public repository:** https://github.com/samuelcampozano/THE-YETI-app
 **Project logo:** [`public/yeti-logo.png`](../public/yeti-logo.png)
 
@@ -19,7 +20,7 @@ YetiPure convierte el cuidado cotidiano de la costa en un registro comunitario v
 
 ### Long description (English)
 
-YetiPure is a multilingual, real-time social feed for practical acts of care: refilling a reusable bottle, cleaning a beach, sorting recyclables, tending a tree, or leaving water for neighborhood animals. Community members browse without a wallet, join with a Yeti account, and contribute to a shared record of local action.
+YetiPure is a multilingual, real-time social feed for practical acts of care: refilling a reusable bottle, cleaning a beach, sorting recyclables, tending a tree, or leaving water for neighborhood animals. Community members browse without a wallet, explore an interactive map of Manta, join with a Yeti account, and contribute to a shared record of local action.
 
 Each act has a deterministic SHA-256 fingerprint. Its proof document can be archived as a Walrus Testnet blob, while a Sui Move transaction can anchor the proof digest and category. A connected wallet can link to a persistent Yeti profile through a one-use signed challenge checked against Sui GraphQL with address-alias verification. Sui Testnet is used for the public demonstration; identifiers and transaction links below must be verified against the live network before submission.
 
@@ -58,15 +59,15 @@ Each proof blob contains the public act ID, author, location, category, SHA-256 
 | `SolCostero#21` | `oEtkWAUqiDQLlRMr_BzQJ9AB9XWr6_j1uJJCdGyZGl4` | `FGiSdb5FUtwYWo5EWX1YR4Q9VYxVaYpTMsE4Putw5a26` |
 | `BrisaMurcielago#14` | `Y9HHCXEx6r-e6ZrAWhtdlpvhAwsIGzcWYHipoPqxzck` | `9ft1sN4y3TTqW5G4hpBTUatcG42AuYAikGL8jdZWXDRi` |
 | `YetiPacifico#93` | `S1hkX4tN825NU6P_SchSM5IGVIqZLpczvciWJTsah8o` | `F1tS5dyRxpcHFJv6i7WjegNzenumYRBE1HGHmncH7kA9` |
-| `MareaClara#64` | `KGwBlKmL3yNsuNVC7T1zzB3oXUQR72rkd4Y-7TPPNac` | — |
-| `BrisaAzul#108` | `bEIkB59wQbqN7o0wzEcjo98Rs1kHkS_jUOfkIferma0` | — |
-| `EcoEsteros#45` | `tkHI9B7TEMA6aeFEWSbjHuTJPX37S7movEu5Ahj7W6E` | — |
-| `HieloVerde#17` | `FAipwSTv82iDPaiDrVCyZGKagktRfJleQo41D-stVsA` | — |
-| `GlaciarVerde#09` | `taiF8G1qF2XzOdOEJ8_SAKTnmpQ7A1iMo1KjGPhuuhU` | — |
-| `YetiCostero#88` | `nVASYD_JVzQ7PKYu5LrOHmWbR4nz-KXh06yOfgkdjVo` | — |
-| `ManabiPuro#51` | `FsoxlikELI1jkK4LdKQf_npULwVheBXwGAH734_vpNE` | — |
+| `MareaClara#64` | `KGwBlKmL3yNsuNVC7T1zzB3oXUQR72rkd4Y-7TPPNac` | [`8CNpUZ67vmB8Fy1QVuyjZqWsXBvHnESyNY4N9LqpnMy1`](https://suiscan.xyz/testnet/tx/8CNpUZ67vmB8Fy1QVuyjZqWsXBvHnESyNY4N9LqpnMy1) |
+| `BrisaAzul#108` | `bEIkB59wQbqN7o0wzEcjo98Rs1kHkS_jUOfkIferma0` | [`GTQjkRTsQCFZdY5qhUTNyobYHahBFWjtSH5VijqoJNAA`](https://suiscan.xyz/testnet/tx/GTQjkRTsQCFZdY5qhUTNyobYHahBFWjtSH5VijqoJNAA) |
+| `EcoEsteros#45` | `tkHI9B7TEMA6aeFEWSbjHuTJPX37S7movEu5Ahj7W6E` | [`FwQ7FQEf5EjUj2j33ESVqN7MBTgznKi6UqYAK59sgnND`](https://suiscan.xyz/testnet/tx/FwQ7FQEf5EjUj2j33ESVqN7MBTgznKi6UqYAK59sgnND) |
+| `HieloVerde#17` | `FAipwSTv82iDPaiDrVCyZGKagktRfJleQo41D-stVsA` | [`2184r34ntkow3rPGLbA6TGwngAv75p6Ebq9L8iV5RXo3`](https://suiscan.xyz/testnet/tx/2184r34ntkow3rPGLbA6TGwngAv75p6Ebq9L8iV5RXo3) |
+| `GlaciarVerde#09` | `taiF8G1qF2XzOdOEJ8_SAKTnmpQ7A1iMo1KjGPhuuhU` | [`6fdTkym59QZBSYJgac56E8SkvSFpq7PvfioPwangFXfK`](https://suiscan.xyz/testnet/tx/6fdTkym59QZBSYJgac56E8SkvSFpq7PvfioPwangFXfK) |
+| `YetiCostero#88` | `nVASYD_JVzQ7PKYu5LrOHmWbR4nz-KXh06yOfgkdjVo` | [`6kbcoTvKEqUV1Kt4oG4cdnbcGqtJ3BP9oAtxrwq4kJLG`](https://suiscan.xyz/testnet/tx/6kbcoTvKEqUV1Kt4oG4cdnbcGqtJ3BP9oAtxrwq4kJLG) |
+| `ManabiPuro#51` | `FsoxlikELI1jkK4LdKQf_npULwVheBXwGAH734_vpNE` | [`Q4JKPS8qgRu4ZeEadRGB9pMtvuFgCP8sbN2hEHZwtYe`](https://suiscan.xyz/testnet/tx/Q4JKPS8qgRu4ZeEadRGB9pMtvuFgCP8sbN2hEHZwtYe) |
 
-The Testnet publisher and aggregator are the official public endpoints: `https://publisher.walrus-testnet.walrus.space` and `https://aggregator.walrus-testnet.walrus.space`. Testnet objects and blobs can be reset or expire; the artifacts demonstrate the integration and are not permanent production storage.
+All ten Manta posts have an HTTP 200 Walrus proof blob and a successful Sui Testnet transaction anchor. The live app's On-Chain Proof Ledger reads the `PurityRegistry` and recent proof/tip events from Sui GraphQL. The [direct judge tour](https://samuelcampozano.github.io/THE-YETI-app/?tour=1) covers the feed, impact map, proof modal, ledger, and wallet security. The Testnet publisher and aggregator are the official public endpoints: `https://publisher.walrus-testnet.walrus.space` and `https://aggregator.walrus-testnet.walrus.space`. Testnet objects and blobs can be reset or expire; the artifacts demonstrate the integration and are not permanent production storage.
 
 ## Technical highlights
 
@@ -74,6 +75,7 @@ The Testnet publisher and aggregator are the official public endpoints: `https:/
 - Sui dApp Kit React with `SuiGrpcClient` for app reads; GraphQL for transaction and alias-aware signature verification. No application JSON-RPC APIs.
 - Wallet-link signature verification sets `checkAddressAliases: true`; the verifier uses the network-confirmed address rather than deriving identity from a public key.
 - Walrus Testnet stores compact, public proof documents. The feed retains blob IDs and transaction digests for independent inspection.
+- A live GraphQL ledger displays registry proof/tip counters and verifiable transaction links; an SVG Manta coast map connects neighborhood activity to feed posts.
 - Supabase Auth, Row Level Security, Realtime, and a four-language Spanish, English, French, and Portuguese interface.
 - **Zero-cost dual-mode guardrails:** with `CEREBRAS_API_KEY` absent, authenticated posts and comments use deterministic text/media validation, four-locale schema-compatible content, daily quotas, SHA-256 proofs, and non-blocking Walrus archival at `$0.00` model spend. This path does not semantically classify image content or translate copy. Adding the key to Supabase Edge Function Secrets activates Cerebras Qwen vision and gpt-oss comment pipelines without frontend changes.
 - User JWT checks, RLS write lockdown, and per-user, per-IP, and global call limits remain active in both modes. No Cerebras request is needed to verify this submission's chain artifacts.
@@ -95,8 +97,8 @@ The Testnet publisher and aggregator are the official public endpoints: `https:/
 ## Submission readiness checklist
 
 - [x] Replace submission placeholders with live identifiers.
-- [ ] Confirm all ten Manta proof blobs return HTTP 200 from the aggregator.
-- [ ] Confirm the three anchor transactions succeeded on Sui Testnet and match their posts.
-- [ ] Run `node scripts/verify-onchain-live-e2e.mjs` and record its pass count.
+- [x] Confirm all ten Manta proof blobs return HTTP 200 from the aggregator.
+- [x] Confirm all ten anchor transactions succeeded on Sui Testnet and match their posts.
+- [ ] Run `node scripts/verify-full-experience-e2e.mjs` and record its pass count.
 - [ ] Capture the live app with wallet popups and personal information excluded.
 - [ ] Confirm every feature described above is deployed and visibly available on the submitted URL.
