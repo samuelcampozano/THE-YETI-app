@@ -226,6 +226,8 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
         upvotes={act.upvotes}
         isUpvoted={Boolean(hasLiked)}
         onUpvote={handleUpvote}
+        actId={act.id}
+        category={act.category}
       />
     </motion.article>
   )

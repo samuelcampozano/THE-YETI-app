@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CategoryBar, { type Category } from './components/CategoryBar'
 import ComposerModal, { type PurityActDraft } from './components/ComposerModal'
 import FeedGrid from './components/FeedGrid'
+import Footer from './components/Footer'
 import HeroBanner from './components/HeroBanner'
 import Leaderboard from './components/Leaderboard'
 import Navbar from './components/Navbar'
@@ -190,6 +191,7 @@ export default function App() {
           </section>
           <aside><Leaderboard leaders={leaders} activeYeti={activeYeti} onSelectYeti={setActiveYeti} onClearFilter={() => setActiveYeti(null)} /></aside>
         </main>
+        <Footer />
       </div>
       <ComposerModal open={composerOpen} authorName={profile?.handle ?? ''} onClose={() => setComposerOpen(false)} onPublish={handlePublish} />
       <ToastStack items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />

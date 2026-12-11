@@ -8,11 +8,14 @@ import {
   useWalletConnection,
   useWallets,
 } from '@mysten/dapp-kit-react'
-import { Check, Copy, ExternalLink, Link2, Unlink, WalletCards } from 'lucide-react'
+import { Transaction } from '@mysten/sui/transactions'
+import { BadgeCheck, Check, Copy, ExternalLink, Link2, Sparkles, Unlink, WalletCards } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../i18n/LanguageContext'
 import { isSupabaseConfigured, requireSupabase } from '../lib/supabase'
 import type { SuiNetwork } from '../lib/suiClient'
+import { LOGO_WALRUS_BLOB_ID, PURITY_REGISTRY_ID, SUI_PACKAGE_ID, WALRUS_AGGREGATOR_URL } from '../lib/suiConfig'
+import ImpactCardModal from './ImpactCardModal'
 
 type LinkedWallet = {
   sui_address: string | null
@@ -20,6 +23,8 @@ type LinkedWallet = {
   sui_auth_kind: 'wallet' | 'zklogin' | 'alias_pq' | null
   sui_pq_ready: boolean
   sui_linked_at: string | null
+  sui_badge_object_id: string | null
+  sui_badge_tx_digest: string | null
 }
 
 type FunctionError = { error?: string; message?: string }
@@ -65,7 +70,7 @@ function errorTranslationKey(code: string | undefined) {
 
 export default function SuiWalletSection() {
   const { t } = useLanguage()
-  const { user, session } = useAuth()
+  const { user, session, profile } = useAuth()
   const dAppKit = useDAppKit()
   const account = useCurrentAccount()
   const client = useCurrentClient()
@@ -80,6 +85,13 @@ export default function SuiWalletSection() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [badgeObjectId, setBadgeObjectId] = useState<string | null>(null)
+  const [badgeTxDigest, setBadgeTxDigest] = useState<string | null>(null)
+  const [badgeBusy, setBadgeBusy] = useState(false)
+  const [badgeDetails, setBadgeDetails] = useState<string | null>(null)
+  const [impactCardOpen, setImpactCardOpen] = useState(false)
+  const [actCount, setActCount] = useState(0)
+  const [purityPoints, setPurityPoints] = useState(0)
 
   const sortedWallets = useMemo(() => [...detectedWallets].sort((left, right) => {
     const leftSlush = /slush/i.test(left.name) ? 1 : 0
@@ -97,7 +109,7 @@ export default function SuiWalletSection() {
       try {
         const { data, error: queryError } = await requireSupabase()
           .from('yeti_profiles')
-          .select('sui_address, sui_network, sui_auth_kind, sui_pq_ready, sui_linked_at')
+          .select('sui_address, sui_network, sui_auth_kind, sui_pq_ready, sui_linked_at, sui_badge_object_id, sui_badge_tx_digest')
           .eq('id', user.id)
           .maybeSingle()
         if (!active) return
@@ -106,8 +118,32 @@ export default function SuiWalletSection() {
           return
         }
         setLinked(data as LinkedWallet | null)
+        setBadgeObjectId(data?.sui_badge_object_id ?? null)
+        setBadgeTxDigest(data?.sui_badge_tx_digest ?? null)
       } catch {
         if (active) setError('sui.linkFailed')
+      }
+    })()
+    return () => { active = false }
+  }, [user?.id])
+
+  useEffect(() => {
+    if (!user) {
+      setActCount(0)
+      setPurityPoints(0)
+      return
+    }
+    let active = true
+    void (async () => {
+      try {
+        const { data, error: queryError } = await requireSupabase()
+          .from('purity_acts').select('upvotes').eq('user_id', user.id)
+        if (!active || queryError) return
+        const acts = data ?? []
+        setActCount(acts.length)
+        setPurityPoints(acts.length * 10 + acts.reduce((sum, act) => sum + Number(act.upvotes || 0), 0))
+      } catch {
+        // The connected profile remains usable if its point summary is temporarily unavailable.
       }
     })()
     return () => { active = false }
@@ -124,6 +160,49 @@ export default function SuiWalletSection() {
       .catch(() => { if (active) setBalance(null) })
     return () => { active = false }
   }, [account?.address, client, network])
+
+  useEffect(() => {
+    if (!account || network !== 'testnet' || !packageReady) {
+      setBadgeDetails(null)
+      return
+    }
+    let active = true
+    const loadBadge = async () => {
+      try {
+        let objectId = badgeObjectId
+        if (!objectId) {
+          const owned = await client.listOwnedObjects({
+            owner: account.address,
+            type: `${SUI_PACKAGE_ID}::purity::YetiBadge`,
+            include: { json: true },
+          })
+          objectId = owned.objects[0]?.objectId ?? null
+          if (objectId && active) setBadgeObjectId(objectId)
+        }
+        if (!objectId) {
+          if (active) setBadgeDetails(null)
+          return
+        }
+        const response = await client.getObject({ objectId, include: { json: true } })
+        if (!active) return
+        if (!response.object.type.includes('::purity::YetiBadge')) {
+          setBadgeDetails(null)
+          return
+        }
+        const json = response.object.json as { fields?: Record<string, unknown> } | Record<string, unknown> | null
+        const fields = json && 'fields' in json && json.fields ? json.fields : json
+        if (!fields || typeof fields !== 'object') return
+        const tier = Number('tier' in fields ? fields.tier : -1)
+        const points = Number('purity_points' in fields ? fields.purity_points : 0)
+        const acts = Number('acts_count' in fields ? fields.acts_count : 0)
+        setBadgeDetails(t('sui.badgeChainState', { tier: t(rankKeys[Math.max(0, Math.min(3, tier))]), points, acts }))
+      } catch {
+        if (active) setBadgeDetails(null)
+      }
+    }
+    void loadBadge()
+    return () => { active = false }
+  }, [account?.address, badgeObjectId, client, network, t])
 
   const functionRequest = async <T,>(name: string, body: Record<string, unknown>): Promise<T> => {
     if (!isSupabaseConfigured || !session?.access_token) throw new Error('auth_required')
@@ -186,11 +265,13 @@ export default function SuiWalletSection() {
       })
       const { data, error: queryError } = await requireSupabase()
         .from('yeti_profiles')
-        .select('sui_address, sui_network, sui_auth_kind, sui_pq_ready, sui_linked_at')
+        .select('sui_address, sui_network, sui_auth_kind, sui_pq_ready, sui_linked_at, sui_badge_object_id, sui_badge_tx_digest')
         .eq('id', user!.id)
         .single()
       if (queryError) throw queryError
       setLinked(data as LinkedWallet)
+      setBadgeObjectId(data?.sui_badge_object_id ?? null)
+      setBadgeTxDigest(data?.sui_badge_tx_digest ?? null)
       setNotice('sui.linked')
     } catch (caught) {
       const code = caught && typeof caught === 'object' && 'code' in caught
@@ -210,6 +291,8 @@ export default function SuiWalletSection() {
     try {
       await functionRequest('sui-wallet-link', { action: 'unlink' })
       setLinked(null)
+      setBadgeObjectId(null)
+      setBadgeTxDigest(null)
       setNotice('sui.unlinked')
     } catch {
       setError('sui.unlinkFailed')
@@ -243,6 +326,65 @@ export default function SuiWalletSection() {
   const balanceLabel = balance === null
     ? '—'
     : `${(Number(balance) / 1_000_000_000).toFixed(3)} SUI`
+
+  const rankTier = purityPoints >= 500 ? 3 : purityPoints >= 150 ? 2 : purityPoints >= 40 ? 1 : 0
+  const rankKeys = ['rank.thawed', 'rank.snowball', 'rank.glacier', 'rank.mysticYeti']
+  const logoUrl = `${WALRUS_AGGREGATOR_URL.replace(/\/$/, '')}/v1/blobs/${encodeURIComponent(LOGO_WALRUS_BLOB_ID)}`
+  const packageReady = /^0x[a-fA-F0-9]{1,64}$/.test(SUI_PACKAGE_ID) && /^0x[a-fA-F0-9]{1,64}$/.test(PURITY_REGISTRY_ID)
+
+  const publishBadge = async () => {
+    if (!account || !session || !profile || network !== 'testnet' || !packageReady || badgeBusy) return
+    setBadgeBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const transaction = new Transaction()
+      if (badgeObjectId) {
+        transaction.moveCall({
+          target: `${SUI_PACKAGE_ID}::purity::upgrade_my_badge`,
+          arguments: [
+            transaction.object(badgeObjectId),
+            transaction.pure.string(profile.handle),
+            transaction.pure.u64(BigInt(purityPoints)),
+            transaction.pure.u64(BigInt(actCount)),
+            transaction.pure.string(logoUrl),
+            transaction.object('0x6'),
+          ],
+        })
+      } else {
+        transaction.moveCall({
+          target: `${SUI_PACKAGE_ID}::purity::claim_or_upgrade_badge`,
+          arguments: [
+            transaction.object(PURITY_REGISTRY_ID),
+            transaction.pure.string(profile.handle),
+            transaction.pure.u64(BigInt(purityPoints)),
+            transaction.pure.u64(BigInt(actCount)),
+            transaction.pure.string(logoUrl),
+            transaction.object('0x6'),
+          ],
+        })
+      }
+      const response = await dAppKit.signAndExecuteTransaction({ transaction, network: 'testnet' })
+      if (response.$kind !== 'Transaction' || !response.Transaction.status.success) throw new Error('sui.transactionFailed')
+      const digest = response.Transaction.digest
+      let objectId = badgeObjectId
+      if (!objectId) {
+        const created = response.Transaction.effects?.changedObjects.find((item) => item.idOperation === 'Created' && item.outputOwner?.AddressOwner?.toLowerCase() === account.address.toLowerCase())
+        objectId = created?.objectId ?? null
+      }
+      if (!objectId) throw new Error('sui.badgeObjectMissing')
+      await functionRequest('sui-record-anchor', { mode: 'badge_mint', badgeObjectId: objectId, txDigest: digest })
+      setBadgeObjectId(objectId)
+      setBadgeTxDigest(digest)
+      setLinked((current) => current ? { ...current, sui_badge_object_id: objectId, sui_badge_tx_digest: digest } : current)
+      setNotice(badgeObjectId ? 'sui.badgeUpgraded' : 'sui.badgeMinted')
+    } catch (caught) {
+      const code = caught && typeof caught === 'object' && 'code' in caught ? String((caught as { code?: unknown }).code) : ''
+      setError(code === 'auth_required' ? 'sui.authRequired' : 'sui.badgeFailed')
+    } finally {
+      setBadgeBusy(false)
+    }
+  }
 
   return (
     <section data-testid="sui-wallet-section" aria-labelledby="sui-wallet-title" style={sectionStyle}>
@@ -307,6 +449,20 @@ export default function SuiWalletSection() {
             <span style={{ color: '#6E91A9', fontSize: 10, lineHeight: 1.45 }}>{t('sui.quantumBody')}</span>
             {linked?.sui_address && <span style={{ color: linked.sui_pq_ready ? '#15755E' : '#6E91A9', fontSize: 10, fontWeight: 800 }}>{linked.sui_pq_ready ? t('sui.pqReady') : t('sui.pqPending')}</span>}
           </div>
+
+          {network === 'testnet' && <section style={{ display: 'grid', gap: 8, padding: 11, border: '1px solid #CDEAF7', borderRadius: 14, background: 'rgba(255,255,255,.72)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: '#0C5579', fontSize: 11, fontWeight: 800 }}><BadgeCheck size={15} />{t('sui.badgeTitle')}</div>
+            <p style={{ margin: 0, color: '#6E91A9', fontSize: 10, lineHeight: 1.45 }}>{t('sui.badgeSummary', { rank: t(rankKeys[rankTier]), points: purityPoints, acts: actCount })}</p>
+            {badgeDetails && <p style={{ margin: 0, color: '#15755E', fontSize: 10, fontWeight: 800 }}>{badgeDetails}</p>}
+            {badgeTxDigest && <a href={`https://suiscan.xyz/testnet/tx/${encodeURIComponent(badgeTxDigest)}`} target="_blank" rel="noreferrer" style={{ color: '#087CAD', fontSize: 10, fontWeight: 800, overflowWrap: 'anywhere' }}>{t('sui.badgeTransaction')} · {shortAddress(badgeTxDigest)} <ExternalLink size={11} /></a>}
+            <button type="button" onClick={() => void publishBadge()} disabled={badgeBusy || !packageReady} style={{ ...buttonStyle, width: '100%', background: 'linear-gradient(135deg,#38BDF8,#0EA5E9)', border: 0, color: '#fff', opacity: badgeBusy || !packageReady ? .68 : 1 }}>
+              <Sparkles size={14} />{badgeBusy ? t('sui.badgeWorking') : t(badgeObjectId ? 'sui.badgeUpgrade' : 'sui.badgeClaim')}
+            </button>
+            {badgeObjectId && <>
+              <a href={`https://suiscan.xyz/testnet/object/${encodeURIComponent(badgeObjectId)}`} target="_blank" rel="noreferrer" style={{ color: '#087CAD', fontSize: 10, fontWeight: 800, overflowWrap: 'anywhere' }}>{t('sui.badgeExplorer')} · {shortAddress(badgeObjectId)} <ExternalLink size={11} /></a>
+              <button type="button" onClick={() => setImpactCardOpen(true)} style={{ ...buttonStyle, width: '100%' }}><Sparkles size={14} />{t('impactCard.open')}</button>
+            </>}
+          </section>}
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 8 }}>
@@ -325,6 +481,7 @@ export default function SuiWalletSection() {
 
       {notice && <p role="status" style={{ ...feedbackStyle, color: '#15755E' }}>{t(notice)}</p>}
       {error && <p role="alert" style={{ ...feedbackStyle, color: '#B54758' }}>{t(error)}</p>}
+      <ImpactCardModal open={impactCardOpen} onClose={() => setImpactCardOpen(false)} handle={profile?.handle ?? ''} points={purityPoints} acts={actCount} rank={t(rankKeys[rankTier])} badgeObjectId={badgeObjectId} address={linked?.sui_address ?? account?.address ?? null} />
     </section>
   )
 }

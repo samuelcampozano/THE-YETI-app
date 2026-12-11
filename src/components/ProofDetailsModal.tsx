@@ -5,6 +5,10 @@ import { Check, Copy, ExternalLink, Leaf, ShieldCheck, Snowflake, X } from 'luci
 import { Transaction } from '@mysten/sui/transactions'
 import { useLanguage } from '../i18n/LanguageContext'
 import type { SuiNetwork } from '../lib/suiClient'
+import { isSupabaseConfigured } from '../lib/supabase'
+import { useAuth } from '../contexts/AuthContext'
+import { PURITY_REGISTRY_ID, SUI_PACKAGE_ID, WALRUS_AGGREGATOR_URL } from '../lib/suiConfig'
+import type { PurityCategory } from '../types/purity'
 
 type Props = {
   open: boolean
@@ -19,6 +23,8 @@ type Props = {
   upvotes?: number
   isUpvoted?: boolean
   onUpvote?: () => void | Promise<void>
+  actId?: string
+  category?: PurityCategory
 }
 
 const modalSurface = {
@@ -37,14 +43,22 @@ function explorerTransactionUrl(network: SuiNetwork, digest: string) {
 }
 
 function walrusBlobUrl(blobId: string) {
-  const aggregator = import.meta.env.VITE_WALRUS_AGGREGATOR_URL?.trim()
-    || 'https://aggregator.walrus-testnet.walrus.space'
-  return `${aggregator.replace(/\/$/, '')}/v1/blobs/${encodeURIComponent(blobId)}`
+  return `${WALRUS_AGGREGATOR_URL.replace(/\/$/, '')}/v1/blobs/${encodeURIComponent(blobId)}`
 }
 
 function parseSuiAmount(amount: string) {
   const [whole, fraction = ''] = amount.split('.')
   return BigInt(whole || '0') * 1_000_000_000n + BigInt(fraction.padEnd(9, '0').slice(0, 9) || '0')
+}
+
+async function hashActId(id: string) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id)))
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function hexToBytes(value: string) {
+  if (!/^[a-f\d]{64}$/i.test(value)) throw new Error('sui.proofInvalid')
+  return Array.from({ length: value.length / 2 }, (_, index) => Number.parseInt(value.slice(index * 2, index * 2 + 2), 16))
 }
 
 export default function ProofDetailsModal({
@@ -60,17 +74,24 @@ export default function ProofDetailsModal({
   upvotes = 0,
   isUpvoted = false,
   onUpvote,
+  actId,
+  category,
 }: Props) {
   const { t } = useLanguage()
+  const { session, openAuthModal } = useAuth()
   const account = useCurrentAccount()
   const activeNetwork = useCurrentNetwork() as SuiNetwork
   const dAppKit = useDAppKit()
   const network = savedNetwork || activeNetwork
   const [copied, setCopied] = useState(false)
-  const [tipAmount, setTipAmount] = useState('0.01')
+  const [tipAmount, setTipAmount] = useState('0.05')
   const [tipping, setTipping] = useState(false)
   const [tipMessage, setTipMessage] = useState('')
   const [tipError, setTipError] = useState(false)
+  const [anchorBusy, setAnchorBusy] = useState(false)
+  const [anchorMessage, setAnchorMessage] = useState('')
+  const [anchorDigest, setAnchorDigest] = useState<string | null>(null)
+  const [anchorError, setAnchorError] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -86,6 +107,9 @@ export default function ProofDetailsModal({
       setCopied(false)
       setTipMessage('')
       setTipError(false)
+      setAnchorMessage('')
+      setAnchorDigest(null)
+      setAnchorError(false)
     }
   }, [open])
 
@@ -106,11 +130,23 @@ export default function ProofDetailsModal({
     setTipMessage('')
     setTipError(false)
     try {
+      if (activeNetwork !== 'testnet' || !/^0x[a-f\d]{1,64}$/i.test(SUI_PACKAGE_ID) || !/^0x[a-f\d]{1,64}$/i.test(PURITY_REGISTRY_ID)) throw new Error('tip_unavailable')
       const transaction = new Transaction()
       const [coin] = transaction.splitCoins(transaction.gas, [parseSuiAmount(tipAmount)])
-      transaction.transferObjects([coin], authorSuiAddress)
-      await dAppKit.signAndExecuteTransaction({ transaction, network })
-      setTipMessage('sui.tipSent')
+      const actHash = await hashActId(actId || authorSuiAddress)
+      transaction.moveCall({
+        target: `${SUI_PACKAGE_ID}::purity::tip_yeti_act`,
+        arguments: [
+          transaction.object(PURITY_REGISTRY_ID),
+          coin,
+          transaction.pure.address(authorSuiAddress),
+          transaction.pure.string(actHash),
+          transaction.object('0x6'),
+        ],
+      })
+      const result = await dAppKit.signAndExecuteTransaction({ transaction, network: 'testnet' })
+      if (result.$kind !== 'Transaction' || !result.Transaction.status.success) throw new Error('tip_failed')
+      setTipMessage(result.Transaction.digest)
     } catch {
       setTipError(true)
       setTipMessage('sui.tipFailed')
@@ -119,7 +155,69 @@ export default function ProofDetailsModal({
     }
   }
 
-  const canTip = Boolean(account && authorSuiAddress && account.address.toLowerCase() !== authorSuiAddress.toLowerCase() && network === activeNetwork)
+  const anchorProof = async () => {
+    if (!session) {
+      openAuthModal('general')
+      return
+    }
+    if (!account) {
+      setAnchorError(true)
+      setAnchorMessage('sui.walletRequired')
+      return
+    }
+    if (!actId || !category || !proofSha256 || !walrusBlobId || anchorBusy) return
+    if (activeNetwork !== 'testnet') {
+      await dAppKit.switchNetwork('testnet')
+      setAnchorError(false)
+      setAnchorMessage('sui.anchorSwitching')
+      return
+    }
+    if (!/^0x[a-f\d]{1,64}$/i.test(SUI_PACKAGE_ID) || !/^0x[a-f\d]{1,64}$/i.test(PURITY_REGISTRY_ID)) {
+      setAnchorError(true)
+      setAnchorMessage('sui.anchorUnavailable')
+      return
+    }
+    setAnchorBusy(true)
+    setAnchorMessage('')
+    setAnchorError(false)
+    try {
+      const transaction = new Transaction()
+      const actHash = await hashActId(actId)
+      transaction.moveCall({
+        target: `${SUI_PACKAGE_ID}::purity::anchor_purity_proof`,
+        arguments: [
+          transaction.object(PURITY_REGISTRY_ID),
+          transaction.pure.string(actHash),
+          transaction.pure.vector('u8', hexToBytes(proofSha256)),
+          transaction.pure.string(walrusBlobId),
+          transaction.pure.string(category),
+          transaction.object('0x6'),
+        ],
+      })
+      const result = await dAppKit.signAndExecuteTransaction({ transaction, network: 'testnet' })
+      if (result.$kind !== 'Transaction' || !result.Transaction.status.success) throw new Error('anchor_failed')
+      const digest = result.Transaction.digest
+      const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_SUPABASE_ANON_KEY } = import.meta.env
+      const apiKey = VITE_SUPABASE_PUBLISHABLE_KEY?.trim() || VITE_SUPABASE_ANON_KEY?.trim()
+      if (!isSupabaseConfigured || !apiKey) throw new Error('anchor_sync_failed')
+      const response = await fetch(`${VITE_SUPABASE_URL!.replace(/\/$/, '')}/functions/v1/sui-record-anchor`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}`, apikey: apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'anchor_act', actId, txDigest: digest }),
+      })
+      if (!response.ok) throw new Error('anchor_sync_failed')
+      setAnchorDigest(digest)
+      setAnchorMessage('sui.anchorSaved')
+    } catch {
+      setAnchorError(true)
+      setAnchorMessage('sui.anchorFailed')
+    } finally {
+      setAnchorBusy(false)
+    }
+  }
+
+  const canTip = Boolean(account && authorSuiAddress && account.address.toLowerCase() !== authorSuiAddress.toLowerCase() && activeNetwork === 'testnet')
+  const visibleDigest = anchorDigest || suiTxDigest
 
   return (
     <AnimatePresence>
@@ -169,9 +267,19 @@ export default function ProofDetailsModal({
               <span><strong style={sectionLabel}>{t('sui.walrus')}</strong><code style={{ display: 'block', color: '#476B8A', fontSize: 10, marginTop: 3 }}>{walrusBlobId}</code></span><ExternalLink size={15} />
             </a>}
 
-            {suiTxDigest && <a href={explorerTransactionUrl(network, suiTxDigest)} target="_blank" rel="noreferrer" style={linkRow}>
-              <span><strong style={sectionLabel}>{t('sui.transaction')}</strong><code style={{ display: 'block', color: '#476B8A', fontSize: 10, marginTop: 3 }}>{suiTxDigest}</code></span><ExternalLink size={15} />
+            {visibleDigest && <a href={explorerTransactionUrl(anchorDigest ? 'testnet' : network, visibleDigest)} target="_blank" rel="noreferrer" style={linkRow}>
+              <span><strong style={sectionLabel}>{t('sui.transaction')}</strong><code style={{ display: 'block', color: '#476B8A', fontSize: 10, marginTop: 3 }}>{visibleDigest}</code></span><ExternalLink size={15} />
             </a>}
+
+            {!visibleDigest && actId && <section style={{ ...cardStyle, marginBottom: 12 }}>
+              <strong style={sectionLabel}>{t('sui.anchorTitle')}</strong>
+              <p style={{ margin: 0, color: '#7893A5', fontSize: 10, lineHeight: 1.45 }}>{t('sui.anchorHint')}</p>
+              <button type="button" onClick={() => void anchorProof()} disabled={anchorBusy || !proofSha256 || !walrusBlobId} style={{ ...tipButton, width: '100%', opacity: anchorBusy || !proofSha256 || !walrusBlobId ? .62 : 1 }}>
+                <ShieldCheck size={14} />{anchorBusy ? t('sui.anchorWorking') : t('sui.anchorAction')}
+              </button>
+              {(!proofSha256 || !walrusBlobId) && <small style={{ color: '#7893A5' }}>{t('sui.anchorNeedsArchive')}</small>}
+              {anchorMessage && <p role={anchorError ? 'alert' : 'status'} style={{ margin: 0, color: anchorError ? '#B54758' : '#15755E', fontSize: 10 }}>{t(anchorMessage)}</p>}
+            </section>}
 
             {onUpvote && <button type="button" aria-pressed={isUpvoted} onClick={() => void onUpvote()} style={{ ...upvoteButton, color: isUpvoted ? '#087CAD' : '#476B8A' }}>
               <Snowflake size={15} fill={isUpvoted ? 'currentColor' : 'none'} />{isUpvoted ? t('pure') : t('stayPure')}<span style={{ marginLeft: 'auto' }}>{upvotes.toLocaleString()}</span>
@@ -183,12 +291,12 @@ export default function ProofDetailsModal({
                 <label style={{ display: 'flex', alignItems: 'center', gap: 5, minHeight: 40, padding: '0 10px', border: '1px solid #C8E8F6', borderRadius: 12, color: '#476B8A', fontSize: 10, fontWeight: 700 }}>
                   <span>{t('sui.tipAmount')}</span>
                   <select value={tipAmount} onChange={(event) => setTipAmount(event.target.value)} style={{ border: 0, background: 'transparent', color: '#0C2D48', fontWeight: 800 }}>
-                    <option value="0.01">0.01 SUI</option><option value="0.05">0.05 SUI</option><option value="0.1">0.1 SUI</option>
+                    <option value="0.05">0.05 SUI</option><option value="0.1">0.1 SUI</option><option value="0.25">0.25 SUI</option>
                   </select>
                 </label>
                 <button type="button" onClick={() => void tipAuthor()} disabled={tipping} style={{ ...tipButton, opacity: tipping ? .72 : 1 }}><Snowflake size={14} />{tipping ? t('common.loading') : t('sui.tip')}</button>
-              </div> : account && authorSuiAddress && network !== activeNetwork ? <button type="button" onClick={() => dAppKit.switchNetwork(network)} style={{ ...tipButton, width: '100%', marginTop: 8 }}>{t('sui.switchNetwork', { network: t(`sui.network${network === 'testnet' ? 'Testnet' : 'Mainnet'}`) })}</button> : <p style={{ margin: '7px 0 0', color: '#7893A5', fontSize: 10 }}>{t('sui.walletRequired')}</p>}
-              {tipMessage && <p role={tipError ? 'alert' : 'status'} style={{ margin: '8px 0 0', color: tipError ? '#B54758' : '#15755E', fontSize: 10 }}>{t(tipMessage)}</p>}
+              </div> : account && authorSuiAddress && account.address.toLowerCase() === authorSuiAddress.toLowerCase() ? <p style={{ margin: '7px 0 0', color: '#7893A5', fontSize: 10 }}>{t('sui.tipSelf')}</p> : account && authorSuiAddress && activeNetwork !== 'testnet' ? <button type="button" onClick={() => dAppKit.switchNetwork('testnet')} style={{ ...tipButton, width: '100%', marginTop: 8 }}>{t('sui.switchNetwork', { network: t('sui.networkTestnet') })}</button> : <p style={{ margin: '7px 0 0', color: '#7893A5', fontSize: 10 }}>{t('sui.walletRequired')}</p>}
+              {tipMessage && <p role={tipError ? 'alert' : 'status'} style={{ margin: '8px 0 0', color: tipError ? '#B54758' : '#15755E', fontSize: 10 }}>{tipError ? t('sui.tipFailed') : <>{t('sui.tipSent')} · <a href={explorerTransactionUrl('testnet', tipMessage)} target="_blank" rel="noreferrer" style={{ color: '#087CAD', fontWeight: 800 }}>{t('sui.transactionLink')}<ExternalLink size={10} /></a></>}</p>}
             </section>}
           </motion.section>
         </motion.div>
