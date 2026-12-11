@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
+import { SuiGraphQLClient } from '@mysten/sui/graphql'
 import { chromium } from 'playwright'
 import { execFileSync } from 'node:child_process'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
@@ -13,7 +14,7 @@ const projectHandles = [
 ]
 const locales = ['es', 'en', 'fr', 'pt']
 const checks = []
-const auditDir = '/tmp/yetipure-zerocost-audit'
+const auditDir = '/tmp/yetipure-phase4-audit'
 
 function record(name, passed, detail = '') {
   checks.push({ name, passed })
@@ -143,7 +144,7 @@ async function checkStaticHygiene() {
   record('Repository and build secret-hygiene check', passed, detail)
   const files = (await Promise.all(['src', 'supabase/functions'].map(sourceFiles))).flat()
   const contents = await Promise.all(files.map((path) => readFile(path, 'utf8')))
-  const deprecated = /from\s+['"]@mysten\/dapp-kit['"]|\bSuiJsonRpcClient\b|\bgetJsonRpcFullnodeUrl\b|\.getOwnedObjects\s*\(|\.getTransactionBlock\s*\(|suix_queryEvents|sui_getObject/
+  const deprecated = /from\s+['"]@mysten\/dapp-kit['"]|from\s+['"]@mysten\/sui\/jsonRpc['"]|\bSuiJsonRpcClient\b|\bgetJsonRpcFullnodeUrl\b|\.getOwnedObjects\s*\(|\.getTransactionBlock\s*\(|\bsuix_[A-Za-z0-9_]+|\bsui_(?:get|try|execute|devInspect|dryRun|multiGet|query)[A-Za-z0-9_]*/
   record('Application has no deprecated Sui JSON-RPC calls', contents.every((text) => !deprecated.test(text)))
 }
 
@@ -196,15 +197,21 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
     const extract = (name) => text.match(new RegExp(`export\\s+const\\s+${name}\\s*=\\s*['"]([^'"]+)`))?.[1] ?? ''
     return { PACKAGE_ID: extract('PACKAGE_ID'), PURITY_REGISTRY_ID: extract('PURITY_REGISTRY_ID') }
   })
+  const suiGraphql = new SuiGraphQLClient({ network: 'testnet', url: 'https://graphql.testnet.sui.io/graphql' })
   const graphql = async (query, variables = {}) => {
-    const response = await fetch('https://graphql.testnet.sui.io/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(18_000) })
-    const payload = await json(response)
-    if (!response.ok || payload?.errors?.length) throw new Error('Sui GraphQL verification failed.')
+    const payload = await suiGraphql.query({ query, variables, signal: AbortSignal.timeout(18_000) })
+    if (!payload.data || payload.errors?.length) throw new Error('Sui GraphQL verification failed.')
     return payload.data
   }
   const objectQuery = 'query($id:SuiAddress!){object(address:$id){address asMovePackage{address} asMoveObject{contents{type{repr}}}}}'
   const [pkg, registry] = await Promise.all([graphql(objectQuery, { id: PACKAGE_ID }), graphql(objectQuery, { id: PURITY_REGISTRY_ID })])
   record('Sui Testnet package and shared registry resolve', pkg.object?.asMovePackage?.address?.toLowerCase() === PACKAGE_ID.toLowerCase() && /::purity::PurityRegistry$/.test(registry.object?.asMoveObject?.contents?.type?.repr ?? ''))
+  const anchorEvents = await graphql(`query { events(first:50,filter:{type:"${PACKAGE_ID}::purity::PurityProofAnchored"}) { nodes { transaction { digest } contents { json } } } }`)
+  const eventDigestByActHash = new Map((anchorEvents.events?.nodes ?? []).flatMap((event) => {
+    const digest = event.transaction?.digest
+    const actHash = event.contents?.json?.act_id_hash
+    return typeof digest === 'string' && typeof actHash === 'string' ? [[actHash, digest]] : []
+  }))
   const flagship = ['SolCostero#21', 'BrisaMurcielago#14', 'YetiPacifico#93'].map((handle) => acts.find((act) => act.author_name === handle))
   const anchors = await Promise.all(flagship.map(async (act) => {
     if (!act?.sui_tx_digest) return false
@@ -215,6 +222,36 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
     } catch { return false }
   }))
   record('Three flagship Sui proof anchors succeeded', anchors.length === 3 && anchors.every(Boolean), `${anchors.filter(Boolean).length}/3`)
+  const allAnchors = await Promise.all((acts ?? []).map(async (act) => {
+    if (!act.sui_tx_digest) return false
+    try {
+      const result = await graphql('query($digest:String!){transaction(digest:$digest){digest effects{status}}}', { digest: act.sui_tx_digest })
+      const status = result.transaction?.effects?.status
+      return result.transaction?.digest === act.sui_tx_digest && String(typeof status === 'object' ? status.status : status).toUpperCase() === 'SUCCESS'
+    } catch { return false }
+  }))
+  record('All ten Manta Sui anchors are present and successful on GraphQL', allAnchors.length === 10 && allAnchors.every(Boolean), `${allAnchors.filter(Boolean).length}/10`)
+  const eventMatches = (acts ?? []).filter((act) => {
+    const actHash = createHash('sha256').update(act.id, 'utf8').digest('hex')
+    return eventDigestByActHash.get(actHash) === act.sui_tx_digest
+  })
+  record('Each Manta anchor digest matches its emitted PurityProofAnchored event', eventMatches.length === 10, `${eventMatches.length}/10`)
+
+  const productionUrl = 'https://samuelcampozano.github.io/THE-YETI-app/'
+  const [ogResponse, indexResponse] = await Promise.all([
+    fetch(`${productionUrl}og-card.png`, { signal: AbortSignal.timeout(15_000) }),
+    fetch(productionUrl, { signal: AbortSignal.timeout(15_000) }),
+  ])
+  const indexHtml = indexResponse.ok ? await indexResponse.text() : ''
+  const ogBytes = ogResponse.ok ? Buffer.from(await ogResponse.arrayBuffer()) : Buffer.alloc(0)
+  const ogDimensions = ogBytes.length >= 24 && ogBytes.toString('hex', 0, 8) === '89504e470d0a1a0a'
+    ? [ogBytes.readUInt32BE(16), ogBytes.readUInt32BE(20)]
+    : []
+  record('OpenGraph preview image loads as a 1200 by 630 PNG', ogResponse.status === 200 && /^image\/png/i.test(ogResponse.headers.get('content-type') ?? '') && ogDimensions[0] === 1200 && ogDimensions[1] === 630)
+  record('Social metadata points to the YetiPure OpenGraph card', indexResponse.ok
+    && /property="og:image"\s+content="https:\/\/samuelcampozano\.github\.io\/THE-YETI-app\/og-card\.png"/.test(indexHtml)
+    && /name="twitter:card"\s+content="summary_large_image"/.test(indexHtml)
+    && /name="twitter:image"\s+content="https:\/\/samuelcampozano\.github\.io\/THE-YETI-app\/og-card\.png"/.test(indexHtml))
 
   const fnUrl = (name) => `${url.replace(/\/$/, '')}/functions/v1/${name}`
   const basicHeaders = { apikey: publishableKey, 'Content-Type': 'application/json', Origin: new URL(siteUrl).origin }
@@ -506,6 +543,40 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await page.screenshot({ path: `${auditDir}/desktop.png`, fullPage: true })
     record('Desktop renders all posts, loaded photos, comments affordances, and impact badges', await page.locator('.feed-card').count() >= 10 && await page.locator('[data-testid="impact-badge"]').count() >= 10 && await page.locator('.comments-toggle').count() >= 10)
 
+    const map = page.getByTestId('manta-impact-map')
+    await map.waitFor({ state: 'visible', timeout: 10_000 })
+    const mapPins = map.getByTestId('manta-map-pin')
+    const mapPinCount = await mapPins.count()
+    await mapPins.first().click()
+    const mapFilteredCount = await page.locator('.feed-card').count()
+    await map.getByTestId('manta-map-clear').click()
+    const mapRestoredCount = await page.locator('.feed-card').count()
+    await page.screenshot({ path: `${auditDir}/manta-map.png`, fullPage: false })
+    record('Manta map pins filter and restore the feed', mapPinCount >= 5 && mapFilteredCount > 0 && mapFilteredCount <= 10 && mapRestoredCount === 10)
+    const missionStrip = page.getByTestId('glacier-missions')
+    const missionChips = page.getByTestId('glacier-mission-chip')
+    await missionChips.first().click()
+    const missionFilteredCount = await page.locator('.feed-card').count()
+    await page.locator('.category-bar button').first().click()
+    record('Glacier mission chips filter and restore the feed', await missionStrip.isVisible() && await missionChips.count() >= 3 && missionFilteredCount > 0 && missionFilteredCount <= 10 && await page.locator('.feed-card').count() === 10)
+
+    const ledgerTrigger = page.getByTestId('onchain-ledger-trigger').first()
+    await ledgerTrigger.click()
+    const ledgerModal = page.getByTestId('onchain-ledger-modal')
+    await ledgerModal.waitFor({ state: 'visible', timeout: 12_000 })
+    await page.waitForFunction(() => {
+      const metric = document.querySelector('[data-testid="ledger-metric-anchored"]')
+      return metric?.textContent?.includes('10') ?? false
+    }, undefined, { timeout: 15_000 })
+    const anchoredMetric = await ledgerModal.getByTestId('ledger-metric-anchored').innerText()
+    const ledgerLinks = await ledgerModal.getByTestId('onchain-ledger-tx-link').count()
+    const ledgerOnChainConfirmed = /10/.test(anchoredMetric) && ledgerLinks >= 10
+      && await ledgerModal.getByText(/0xae519a47308dc5e491242fb98fa902fe6b66e131ac46f5cf959d52e497c48d0f/).count() > 0
+    await page.screenshot({ path: `${auditDir}/onchain-ledger.png`, fullPage: false })
+    await page.keyboard.press('Escape')
+    await ledgerModal.waitFor({ state: 'detached', timeout: 4_000 }).catch(() => undefined)
+    record('On-chain ledger shows live GraphQL metrics and Sui transaction links', ledgerOnChainConfirmed && await ledgerModal.count() === 0)
+
     const firstCard = page.locator('.feed-card').first()
     const localizedViews = []
     for (const locale of locales) {
@@ -563,6 +634,26 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await page.keyboard.press('Escape')
     await proofModal.waitFor({ state: 'detached', timeout: 4_000 }).catch(() => undefined)
     record('Proof modal presents Walrus and Sui links and closes with Escape', proofLinkCount >= 2 && await proofModal.count() === 0)
+
+    const tourPage = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
+    tourPage.on('pageerror', (error) => failures.push(error.message))
+    tourPage.on('console', (message) => { if (message.type() === 'error') failures.push(message.text()) })
+    tourPage.on('requestfailed', (request) => failures.push(request.url()))
+    tourPage.on('response', (response) => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`) })
+    await tourPage.goto(`${siteUrl}?tour=1`, { waitUntil: 'networkidle', timeout: 60_000 })
+    const tourOverlay = tourPage.getByTestId('judge-tour-overlay')
+    await tourOverlay.waitFor({ state: 'visible', timeout: 12_000 })
+    const tourStepTexts = []
+    for (let step = 0; step < 5; step += 1) {
+      tourStepTexts.push(await tourOverlay.innerText())
+      if (step < 4) await tourPage.getByTestId('judge-tour-next').click()
+    }
+    const tourStepsDistinct = new Set(tourStepTexts).size === 5
+    await tourPage.screenshot({ path: `${auditDir}/judge-tour.png` })
+    await tourPage.keyboard.press('Escape')
+    await tourOverlay.waitFor({ state: 'detached', timeout: 4_000 }).catch(() => undefined)
+    record('Direct Judge Tour opens, advances through five steps, and closes', tourStepsDistinct && await tourOverlay.count() === 0)
+    await tourPage.close()
 
     const share = firstCard.getByTestId('share-button')
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
