@@ -18,7 +18,6 @@ export const suiDAppKit = createDAppKit({
   networks: [...suiNetworks],
   defaultNetwork: 'testnet',
   createClient: (network) => suiClients[network],
-  slushWalletConfig: { appName: 'YetiPure' },
 })
 
 declare module '@mysten/dapp-kit-react' {

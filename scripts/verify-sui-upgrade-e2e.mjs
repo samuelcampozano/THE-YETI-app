@@ -141,9 +141,10 @@ async function main() {
   const legacyUpvoteResult = await anonymous.rpc('increment_purity_upvote', { act_id: sampleAct?.id ?? '00000000-0000-0000-0000-000000000000' })
   record('Anonymous upvote RPCs are denied', Boolean(toggleResult.error && legacyUpvoteResult.error))
 
-  const storagePath = `audit/${randomUUID()}.txt`
+  const storagePath = `audit/${randomUUID()}.png`
+  const probeImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lC8AAAAASUVORK5CYII=', 'base64')
   const storageResponse = await fetch(`${supabaseUrl}/storage/v1/object/purity-photos/${storagePath}`, {
-    method: 'POST', headers: { apikey: publishableKey, Authorization: `Bearer ${publishableKey}`, 'Content-Type': 'text/plain' }, body: 'read-only security check', signal: AbortSignal.timeout(15_000),
+    method: 'POST', headers: { apikey: publishableKey, Authorization: `Bearer ${publishableKey}`, 'Content-Type': 'image/png' }, body: probeImage, signal: AbortSignal.timeout(15_000),
   })
   const storageText = await storageResponse.text()
   const storageInsertBlocked = [401, 403].includes(storageResponse.status) || /row-level security|permission denied|not authorized/i.test(storageText)
@@ -237,13 +238,19 @@ async function main() {
     const localizedContentOk = []
     for (const locale of locales) {
       await page.getByRole('button', { name: locale.toUpperCase(), exact: true }).click()
-      const displayedCaption = (await firstCard.locator('.feed-caption').innerText()).trim()
-      const displayedImpact = (await firstCard.locator('[data-testid="impact-badge"]').innerText()).trim()
-      const displayedComment = (await firstCard.locator('.comment-item').first().locator('.comment-copy p').innerText()).trim()
       const expectedCaption = firstAct?.translations?.[locale] || firstAct?.caption
       const expectedImpact = firstAct?.impact_badges?.[locale]
       const expectedComment = firstComment?.translations?.[locale] || firstComment?.body
-      localizedContentOk.push(displayedCaption === expectedCaption && displayedImpact === expectedImpact && displayedComment === expectedComment)
+      await page.waitForFunction(({ caption, impact, comment }) => {
+        const card = document.querySelector('.feed-card')
+        return card?.querySelector('.feed-caption')?.textContent?.trim() === caption
+          && card.querySelector('[data-testid="impact-badge"]')?.textContent?.trim() === impact
+          && card.querySelector('.comment-item .comment-copy p')?.textContent?.trim() === comment
+      }, { caption: expectedCaption, impact: expectedImpact, comment: expectedComment }, { timeout: 5_000 })
+      const settledCaption = (await firstCard.locator('.feed-caption').innerText()).trim()
+      const settledImpact = (await firstCard.locator('[data-testid="impact-badge"]').innerText()).trim()
+      const settledComment = (await firstCard.locator('.comment-item').first().locator('.comment-copy p').innerText()).trim()
+      localizedContentOk.push(settledCaption === expectedCaption && settledImpact === expectedImpact && settledComment === expectedComment)
     }
     record('Language switch translates a live caption, comment, and impact badge in all four locales', localizedContentOk.length === 4 && localizedContentOk.every(Boolean), `${localizedContentOk.filter(Boolean).length}/4 locales`)
     await page.locator('.comments-toggle').first().click()
