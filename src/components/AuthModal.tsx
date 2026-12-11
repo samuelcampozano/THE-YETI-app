@@ -24,6 +24,15 @@ export default function AuthModal({ onAuthenticated }: Props) {
     setBusy(false)
   }, [isAuthModalOpen])
 
+  useEffect(() => {
+    if (!isAuthModalOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) closeAuthModal()
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [isAuthModalOpen, busy, closeAuthModal])
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy) return
