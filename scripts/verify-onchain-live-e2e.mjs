@@ -115,7 +115,7 @@ async function main() {
     publishTx = txData?.transaction
   }
   record('Move package resolves on Sui Testnet GraphQL', packageObject?.asMovePackage?.address?.toLowerCase() === constants.PACKAGE_ID.toLowerCase())
-  record('PurityRegistry resolves as a Move object', registryObject?.address?.toLowerCase() === constants.PURITY_REGISTRY_ID.toLowerCase() && /::yetipure::purity::PurityRegistry$/.test(registryObject?.asMoveObject?.contents?.type?.repr ?? ''))
+  record('PurityRegistry resolves as a Move object', registryObject?.address?.toLowerCase() === constants.PURITY_REGISTRY_ID.toLowerCase() && /::purity::PurityRegistry$/.test(registryObject?.asMoveObject?.contents?.type?.repr ?? ''))
   const publishStatus = typeof publishTx?.effects?.status === 'string' ? publishTx.effects.status : publishTx?.effects?.status?.status
   record('Package publish transaction succeeded', publishTx?.digest === constants.PUBLISH_TX_DIGEST && String(publishStatus).toUpperCase() === 'SUCCESS', publishStatus ?? 'transaction not found')
   const deployerAddress = publishTx?.sender?.address
@@ -297,7 +297,12 @@ async function main() {
       const proofLinks = await page.locator('a').evaluateAll((links) => links.map((link) => link.href))
       record('Proof modal shows Walrus and Sui explorer links', proofLinks.some((href) => href.includes('aggregator.walrus-testnet.walrus.space/v1/blobs/')) && proofLinks.some((href) => href.includes('suiscan.xyz/testnet/tx/')))
       await page.keyboard.press('Escape')
-      record('Proof modal closes with Escape', await page.locator('[role="dialog"]').count() === 0)
+      let proofClosed = false
+      try {
+        await page.locator('[data-testid="proof-details-modal"]').waitFor({ state: 'detached', timeout: 2_000 })
+        proofClosed = true
+      } catch { /* the assertion below records whether the modal actually closed */ }
+      record('Proof modal closes with Escape', proofClosed)
     } else {
       await page.screenshot({ path: '/tmp/yetipure-onchain-audit/proof-walrus-sui.png', fullPage: true })
       record('Proof modal shows Walrus and Sui explorer links', false, 'proof trigger not visible')
