@@ -1,6 +1,18 @@
 # YetiPure — Proof of Purity
 
-A real-time community feed for small acts that keep water, streets, and coastlines pure. Share a photo, leave a little good behind, and cheer on the Yetis doing the same.
+[![Live site](https://img.shields.io/badge/Visit-YetiPure-0EA5E9?style=flat-square)](https://samuelcampozano.github.io/THE-YETI-app/)
+[![Sui Testnet](https://img.shields.io/badge/Sui_Testnet-10%2F10_anchors-6B8E23?style=flat-square)](docs/CLAY_HACKATHON_SUBMISSION.md#proof-of-purity-anchors)
+[![Languages](https://img.shields.io/badge/Languages-ES%20%7C%20EN%20%7C%20FR%20%7C%20PT-38BDF8?style=flat-square)](https://samuelcampozano.github.io/THE-YETI-app/)
+
+A real-time community feed for small acts that keep water, streets, and coastlines pure. Share a photo, leave a little good behind, and cheer on the Yetis doing the same. Take the [60-second guided tour](https://samuelcampozano.github.io/THE-YETI-app/?tour=1).
+
+## Live app
+
+| Community feed | On-chain proof ledger | Mobile feed |
+| --- | --- | --- |
+| ![YetiPure desktop community feed](docs/screenshots/desktop-feed.png) | ![YetiPure Sui Testnet proof ledger](docs/screenshots/onchain-ledger.png) | ![YetiPure mobile community feed](docs/screenshots/mobile-feed.png) |
+
+Browse the [Manta coast impact map](https://samuelcampozano.github.io/THE-YETI-app/) and inspect all ten [Sui Testnet proof anchors](docs/CLAY_HACKATHON_SUBMISSION.md#proof-of-purity-anchors).
 
 ## Run locally
 
@@ -15,8 +27,9 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. The
 ## Product architecture
 
 - **Supabase:** Auth, Yeti profiles, PostgreSQL feed and comments, photo Storage, and Realtime updates.
-- **Sui:** Wallet Standard and optional Enoki wallets, dApp Kit React, gRPC reads, and GraphQL signature verification. Wallet linking checks address aliases on-network with `checkAddressAliases: true`.
-- **Proof records:** Existing acts have a deterministic SHA-256 fingerprint. Walrus Blob IDs and Sui transaction digests are optional, independently verifiable references.
+- **Sui:** Wallet Standard and optional Enoki wallets, dApp Kit React, gRPC app reads, and a live GraphQL proof ledger. Wallet linking checks address aliases on-network with `checkAddressAliases: true`.
+- **Proof records:** All ten Manta acts have deterministic SHA-256 fingerprints, public Walrus proof blobs, and successful Sui Testnet anchor transactions.
+- **Manta coast map:** A lightweight SVG maps live acts to local neighborhoods without map tiles or third-party tracking.
 - **Move:** `move/yetipure/` contains the YetiBadge, proof anchor, and tip package. The published Testnet package and registry identifiers are listed in [`docs/CLAY_HACKATHON_SUBMISSION.md`](docs/CLAY_HACKATHON_SUBMISSION.md).
 - **Language:** The consumer UI supports Spanish, English, French, and Portuguese.
 
@@ -37,11 +50,10 @@ The ready-to-copy CLAY submission fields, live Testnet identifiers, proof links,
 ```sh
 npx tsc --noEmit
 npm run build
-node scripts/verify-e2e.mjs
-node scripts/verify-onchain-live-e2e.mjs
+node scripts/verify-full-experience-e2e.mjs
 ```
 
-The live verification scripts use read-only queries except for short-lived account security checks where explicitly documented. They do not call Cerebras. Do not run scripts that publish, upload, or send transactions unless those side effects are intended.
+The live verification suite checks the public feed, the ten Sui anchors, the Walrus records, the map, GraphQL ledger, and guided tour. Its temporary authenticated writes are cleaned up. Deterministic mode does not call Cerebras. Do not run scripts that publish, upload, or send transactions unless those side effects are intended.
 
 ## Docker
 
