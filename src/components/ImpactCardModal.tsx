@@ -107,7 +107,7 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
         ctx.fillStyle = '#0C2D48'
         ctx.font = '700 58px Arial, sans-serif'
         ctx.letterSpacing = '0px'
-        drawFittedText(ctx, t('impactCard.title'), 112, 322, 820, '700 58px Arial, sans-serif', 35)
+        drawFittedText(ctx, t('sui.impactCard.title'), 112, 322, 820, '700 58px Arial, sans-serif', 35)
         ctx.fillStyle = '#476B8A'
         drawFittedText(ctx, handle || 'Yeti', 112, 400, 820, '700 33px Arial, sans-serif', 22)
 
@@ -116,12 +116,12 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
         ctx.fill()
         ctx.fillStyle = '#FFFFFF'
         ctx.font = '800 23px Arial, sans-serif'
-        ctx.fillText(t('impactCard.rank'), 148, 494)
+        ctx.fillText(t('sui.impactCard.rank'), 148, 494)
         drawFittedText(ctx, rank, 148, 550, 760, '700 36px Arial, sans-serif', 23)
 
         const metrics = [
-          { label: t('impactCard.points'), value: points.toLocaleString() },
-          { label: t('impactCard.acts'), value: acts.toLocaleString() },
+          { label: t('sui.impactCard.points'), value: points.toLocaleString() },
+          { label: t('sui.impactCard.acts'), value: acts.toLocaleString() },
         ]
         metrics.forEach((metric, index) => {
           const x = 112 + index * 444
@@ -139,7 +139,7 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
           ctx.fillText(metric.label, x + 28, 770)
         })
 
-        const badgeText = badgeObjectId ? t('impactCard.badgeMinted') : t('impactCard.badgeReady')
+        const badgeText = badgeObjectId ? t('sui.impactCard.badgeMinted') : t('sui.impactCard.badgeReady')
         roundedRect(ctx, 112, 852, 856, 90, 26)
         ctx.fillStyle = '#ECFDF5'
         ctx.fill()
@@ -165,13 +165,13 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
         ctx.drawImage(qrImage, 760, 987, 180, 180)
         ctx.fillStyle = '#66859B'
         ctx.font = '600 19px Arial, sans-serif'
-        ctx.fillText(t('impactCard.scan'), 112, 1112, 560)
+        ctx.fillText(t('sui.impactCard.scan'), 112, 1112, 560)
         ctx.fillStyle = '#087CAD'
         ctx.font = '700 17px Arial, sans-serif'
         ctx.fillText('samuelcampozano.github.io/THE-YETI-app', 112, 1150, 600)
         ctx.fillStyle = '#476B8A'
         ctx.font = '600 19px Arial, sans-serif'
-        ctx.fillText(t('impactCard.footer'), 112, 1220, 820)
+        ctx.fillText(t('sui.impactCard.footer'), 112, 1220, 820)
         setPreview(canvas.toDataURL('image/png'))
       } catch {
         if (active) setError(true)
@@ -200,7 +200,7 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
       if (!blob) throw new Error('Image export unavailable')
       const file = new File([blob], 'yetipure-impact-card.png', { type: 'image/png' })
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ title: t('impactCard.title'), text: t('impactCard.shareText', { handle }), files: [file] })
+        await navigator.share({ title: t('sui.impactCard.title'), text: t('sui.impactCard.shareText', { handle }), files: [file] })
       } else {
         download()
       }
@@ -215,16 +215,16 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
       {open && <motion.div data-testid="impact-card-modal" role="dialog" aria-modal="true" aria-labelledby="impact-card-title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', inset: 0, zIndex: 145, display: 'grid', placeItems: 'center', padding: 14, background: 'rgba(8,38,62,.55)', backdropFilter: 'blur(8px)' }} onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose() }}>
         <motion.section initial={{ y: 20, scale: .97 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: .98 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }} style={{ width: 'min(100%, 520px)', maxHeight: '90vh', overflowY: 'auto', padding: 18, border: '1px solid #BAE6FD', borderRadius: 24, background: 'rgba(255,255,255,.98)', boxShadow: '0 30px 90px rgba(8,38,62,.28)' }}>
           <header style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-            <div style={{ flex: 1 }}><h2 id="impact-card-title" style={{ margin: 0, color: '#0C2D48', font: '600 22px Fredoka, sans-serif' }}>{t('impactCard.title')}</h2><p style={{ margin: '3px 0 0', color: '#7893A5', fontSize: 11 }}>{t('impactCard.subtitle')}</p></div>
+            <div style={{ flex: 1 }}><h2 id="impact-card-title" style={{ margin: 0, color: '#0C2D48', font: '600 22px Fredoka, sans-serif' }}>{t('sui.impactCard.title')}</h2><p style={{ margin: '3px 0 0', color: '#7893A5', fontSize: 11 }}>{t('sui.impactCard.subtitle')}</p></div>
             <button type="button" aria-label={t('sui.close')} onClick={onClose} disabled={busy} style={{ width: 34, height: 34, display: 'grid', placeItems: 'center', border: '1px solid #D4ECF7', borderRadius: 10, background: '#fff', color: '#55758B' }}><X size={17} /></button>
           </header>
           <canvas ref={canvasRef} aria-hidden="true" style={{ display: 'none' }} />
-          {busy && <p role="status" style={{ color: '#66859B', fontSize: 12 }}>{t('impactCard.preparing')}</p>}
-          {error && <p role="alert" style={{ color: '#B54758', fontSize: 12 }}>{t('impactCard.failed')}</p>}
-          {preview && <img src={preview} alt={t('impactCard.previewAlt')} style={{ display: 'block', width: 'min(100%, 360px)', height: 'auto', margin: '0 auto 14px', border: '1px solid #D1ECF8', borderRadius: 16 }} />}
+          {busy && <p role="status" style={{ color: '#66859B', fontSize: 12 }}>{t('sui.impactCard.preparing')}</p>}
+          {error && <p role="alert" style={{ color: '#B54758', fontSize: 12 }}>{t('sui.impactCard.failed')}</p>}
+          {preview && <img src={preview} alt={t('sui.impactCard.previewAlt')} style={{ display: 'block', width: 'min(100%, 360px)', height: 'auto', margin: '0 auto 14px', border: '1px solid #D1ECF8', borderRadius: 16 }} />}
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" onClick={download} disabled={busy || !preview} style={{ flex: 1, minHeight: 42, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid #BAE6FD', borderRadius: 999, background: '#fff', color: '#0C5579', fontWeight: 800, fontSize: 12 }}><Download size={15} />{t('impactCard.download')}</button>
-            <button type="button" onClick={() => void share()} disabled={busy || !preview} style={{ flex: 1, minHeight: 42, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: 0, borderRadius: 999, background: 'linear-gradient(135deg,#38BDF8,#0EA5E9)', color: '#fff', fontWeight: 800, fontSize: 12 }}><Share2 size={15} />{t('impactCard.share')}</button>
+            <button type="button" onClick={download} disabled={busy || !preview} style={{ flex: 1, minHeight: 42, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid #BAE6FD', borderRadius: 999, background: '#fff', color: '#0C5579', fontWeight: 800, fontSize: 12 }}><Download size={15} />{t('sui.impactCard.download')}</button>
+            <button type="button" onClick={() => void share()} disabled={busy || !preview} style={{ flex: 1, minHeight: 42, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: 0, borderRadius: 999, background: 'linear-gradient(135deg,#38BDF8,#0EA5E9)', color: '#fff', fontWeight: 800, fontSize: 12 }}><Share2 size={15} />{t('sui.impactCard.share')}</button>
           </div>
         </motion.section>
       </motion.div>}

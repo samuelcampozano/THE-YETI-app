@@ -11,10 +11,10 @@ export default function Footer() {
 
   return (
     <footer data-testid="onchain-footer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap', margin: '30px 0 20px', padding: '14px 16px', border: '1px solid rgba(186,230,253,.9)', borderRadius: 20, background: 'rgba(255,255,255,.76)', color: '#476B8A', fontSize: 10 }}>
-      <strong style={{ color: '#0C2D48' }}>{t('onchainFooter.title')}</strong>
-      {packageReady ? <a href={`https://suiscan.xyz/testnet/package/${encodeURIComponent(SUI_PACKAGE_ID)}`} target="_blank" rel="noreferrer" style={footerLink}>{t('onchainFooter.package')} · {`${SUI_PACKAGE_ID.slice(0, 7)}…${SUI_PACKAGE_ID.slice(-5)}`} <ExternalLink size={11} /></a> : <span style={footerPill}>{t('onchainFooter.packagePending')}</span>}
-      <a href={walrusUrl} target="_blank" rel="noreferrer" style={footerLink}>{t('onchainFooter.walrus')} <ExternalLink size={11} /></a>
-      <span style={footerPill}><ShieldCheck size={12} />{t('onchainFooter.pq')}</span>
+      <strong style={{ color: '#0C2D48' }}>{t('sui.onchainFooter.title')}</strong>
+      {packageReady ? <a href={`https://suiscan.xyz/testnet/package/${encodeURIComponent(SUI_PACKAGE_ID)}`} target="_blank" rel="noreferrer" style={footerLink}>{t('sui.onchainFooter.package')} · {`${SUI_PACKAGE_ID.slice(0, 7)}…${SUI_PACKAGE_ID.slice(-5)}`} <ExternalLink size={11} /></a> : <span style={footerPill}>{t('sui.onchainFooter.packagePending')}</span>}
+      <a href={walrusUrl} target="_blank" rel="noreferrer" style={footerLink}>{t('sui.onchainFooter.walrus')} <ExternalLink size={11} /></a>
+      <span style={footerPill}><ShieldCheck size={12} />{t('sui.onchainFooter.pq')}</span>
     </footer>
   )
 }

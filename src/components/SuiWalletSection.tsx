@@ -478,7 +478,7 @@ export default function SuiWalletSection() {
         </div>
       )}
 
-      {session && profile && <button data-testid="impact-card-open" type="button" onClick={() => setImpactCardOpen(true)} style={{ ...buttonStyle, width: '100%', marginTop: 11 }}><Sparkles size={14} />{t('impactCard.open')}</button>}
+      {session && profile && <button data-testid="impact-card-open" type="button" onClick={() => setImpactCardOpen(true)} style={{ ...buttonStyle, width: '100%', marginTop: 11 }}><Sparkles size={14} />{t('sui.impactCard.open')}</button>}
 
       {notice && <p role="status" style={{ ...feedbackStyle, color: '#15755E' }}>{t(notice)}</p>}
       {error && <p role="alert" style={{ ...feedbackStyle, color: '#B54758' }}>{t(error)}</p>}
