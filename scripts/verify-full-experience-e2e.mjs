@@ -650,6 +650,7 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
       if (step < 4) await tourPage.getByTestId('judge-tour-next').click()
     }
     const tourStepsDistinct = new Set(tourStepTexts).size === 5
+    await tourPage.waitForTimeout(500)
     await tourPage.screenshot({ path: `${auditDir}/judge-tour.png` })
     await tourPage.keyboard.press('Escape')
     await tourOverlay.waitFor({ state: 'detached', timeout: 4_000 }).catch(() => undefined)
