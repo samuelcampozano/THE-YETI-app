@@ -18,6 +18,8 @@ export const suiDAppKit = createDAppKit({
   networks: [...suiNetworks],
   defaultNetwork: 'testnet',
   createClient: (network) => suiClients[network],
+  // Avoid the embedded Slush metadata fetch; installed Slush wallets remain available through Wallet Standard.
+  slushWalletConfig: null,
 })
 
 declare module '@mysten/dapp-kit-react' {
