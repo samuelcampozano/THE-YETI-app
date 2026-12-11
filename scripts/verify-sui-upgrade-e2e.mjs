@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { generateEphemeralPassphrase } from './_lib/random-credential.mjs'
 import { createClient } from '@supabase/supabase-js'
 
 const siteUrl = 'https://samuelcampozano.github.io/THE-YETI-app/'
@@ -156,7 +157,7 @@ async function main() {
   let quotaProfileOk = false
   try {
     const email = `sui-audit-${randomUUID()}@example.com`
-    const password = `SuiAudit-${randomUUID()}-Aa9!`
+    const password = generateEphemeralPassphrase()
     const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { handle: `SuiAudit${randomUUID().slice(0, 6)}` } })
     if (created.error || !created.data.user) throw new Error('Could not create the temporary verification account.')
     testUserId = created.data.user.id

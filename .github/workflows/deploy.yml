@@ -28,6 +28,8 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci
+      - name: Check secret hygiene
+        run: npm run check:secrets
       - name: Build site
         run: npm run build
         env:

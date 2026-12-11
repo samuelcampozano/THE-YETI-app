@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { createClient } from '@supabase/supabase-js'
+import { generateEphemeralPassphrase } from './_lib/random-credential.mjs'
 
 const execFileAsync = promisify(execFile)
 const siteUrl = 'https://samuelcampozano.github.io/THE-YETI-app/'
@@ -260,7 +261,7 @@ async function main() {
     if (rawStorage.ok) await admin.storage.from('purity-photos').remove([storagePath])
 
     const email = `yeti-${randomUUID()}@example.com`
-    const password = `Yeti-${randomUUID()}!`
+    const password = generateEphemeralPassphrase()
     const requestedHandle = `AuditYeti${Date.now().toString().slice(-8)}`
     const { data: created, error: createError } = await admin.auth.admin.createUser({
       email,

@@ -195,7 +195,7 @@ export function usageResponse(
 
 export function errorResponse(request: Request, language: Language, status = 503) {
   return jsonResponse(request, {
-    error: 'service_unavailable',
+    error: 'service_temporarily_unavailable',
     message: messageForLanguage(language, 'service'),
   }, status)
 }

@@ -1,8 +1,8 @@
-import { randomBytes } from 'node:crypto'
 import { chmod, readFile, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
+import { generateEphemeralPassphrase } from './_lib/random-credential.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const apiBase = 'https://api.supabase.com/v1'
@@ -51,7 +51,7 @@ if (!organization) throw new Error('The EduPredictor organization was not found.
 let projects = await management('/projects')
 let project = projects.find((entry) => entry.name === projectName && entry.organization_id === organization.id)
 if (!project) {
-  const databasePassword = `${randomBytes(30).toString('base64url')}A7`
+  const databasePassword = generateEphemeralPassphrase(48)
   try {
     project = await management('/projects', {
       method: 'POST',

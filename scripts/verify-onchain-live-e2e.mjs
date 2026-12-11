@@ -3,6 +3,7 @@ import { chromium } from 'playwright'
 import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { randomUUID, randomBytes } from 'node:crypto'
+import { generateEphemeralPassphrase } from './_lib/random-credential.mjs'
 
 const siteUrl = process.env.YETIPURE_URL ?? 'https://samuelcampozano.github.io/THE-YETI-app/'
 const graphqlUrl = 'https://graphql.testnet.sui.io/graphql'
@@ -199,7 +200,7 @@ async function main() {
 
   const invalidId = randomUUID()
   const tempEmail = `onchain-audit-${invalidId}@example.invalid`
-  const tempPassword = `${randomBytes(18).toString('base64url')}aA1!`
+  const tempPassword = generateEphemeralPassphrase()
   let tempUserId = null
   let forgedCheckRecorded = false
   try {
