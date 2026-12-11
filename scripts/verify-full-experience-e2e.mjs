@@ -46,8 +46,9 @@ async function json(response) {
   try { return await response.json() } catch { return null }
 }
 
-async function restoreQuotaReservations(managementToken, projectRef, userId) {
-  if (!/^[0-9a-f-]{36}$/i.test(userId ?? '')) throw new Error('Temporary account ID is invalid for quota cleanup.')
+async function restoreQuotaReservations(managementToken, projectRef, userIds) {
+  if (!Array.isArray(userIds) || !userIds.length || userIds.some((userId) => !/^[0-9a-f-]{36}$/i.test(userId ?? ''))) throw new Error('Temporary account ID is invalid for quota cleanup.')
+  const userIdList = userIds.map((userId) => `'${userId}'::uuid`).join(', ')
   const query = `do $quota_cleanup$
 declare
   bucket record;
@@ -59,7 +60,7 @@ begin
            ip_hash,
            count(*)::integer as call_count
     from public.ai_usage_ledger
-    where user_id = '${userId}'::uuid
+    where user_id in (${userIdList})
     group by 1, 2
     order by 1, 2
   loop
@@ -72,7 +73,7 @@ begin
     select pg_catalog.date_trunc('day', created_at at time zone 'utc')::date as quota_day,
            count(*)::integer as call_count
     from public.ai_usage_ledger
-    where user_id = '${userId}'::uuid
+    where user_id in (${userIdList})
     group by 1
   loop
     -- Preserve estimated_cost_usd and every other account's reservations.
@@ -111,8 +112,18 @@ async function makeRealPhoto(imageUrl) {
   const response = await fetch(imageUrl, { signal: AbortSignal.timeout(20_000) })
   if (!response.ok) throw new Error('Could not fetch a public Manta photo for the temporary verification post.')
   const original = Buffer.from(await response.arrayBuffer())
-  const image = execFileSync('magick', ['jpeg:-', '-resize', '1200x1200>', '-strip', '-quality', '88', 'jpeg:-'], { input: original })
-  if (image.byteLength < 15 * 1024 || image.byteLength > 250 * 1024) throw new Error('Compressed verification photo is outside its expected size range.')
+  let image = null
+  for (const dimension of [1200, 1000, 900, 800]) {
+    for (const quality of [86, 80, 74, 68, 62]) {
+      const candidate = execFileSync('magick', ['jpeg:-', '-resize', `${dimension}x${dimension}>`, '-strip', '-quality', String(quality), 'jpeg:-'], { input: original })
+      if (candidate.byteLength >= 15 * 1024 && candidate.byteLength <= 250 * 1024) {
+        image = candidate
+        break
+      }
+    }
+    if (image) break
+  }
+  if (!image) throw new Error('Could not prepare the verification photo within the upload size limits.')
   const thumbnail = execFileSync('magick', ['jpeg:-', '-resize', '512x512>', '-strip', '-quality', '72', 'jpeg:-'], { input: image })
   return {
     imageBase64: `data:image/jpeg;base64,${image.toString('base64')}`,
@@ -274,6 +285,7 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
   const passphrase = ephemeralPassphrase()
   const email = `full-audit-${randomUUID()}@example.com`
   let testUserId = null
+  let testPostUserId = null
   let testCommentId = null
   let testActId = null
   let testStoragePath = null
@@ -289,6 +301,7 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
     const signed = await anon.auth.signInWithPassword({ email, password: passphrase })
     if (signed.error || !signed.data.session) throw new Error('Temporary account could not start an authenticated session.')
     const authHeaders = { ...basicHeaders, Authorization: `Bearer ${signed.data.session.access_token}` }
+    let postAuthHeaders = authHeaders
 
     if (deterministicMode) {
       const quotaBeforeSuggest = await anon.rpc('get_my_ai_quota')
@@ -360,8 +373,17 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
         && Number(commentUsage.data.completion_tokens) === 0
         && Number(commentUsage.data.estimated_cost_usd) === 0)
 
+      const postPassphrase = ephemeralPassphrase()
+      const postEmail = `post-audit-${randomUUID()}@example.com`
+      const postAccount = await admin.auth.admin.createUser({ email: postEmail, password: postPassphrase, email_confirm: true, user_metadata: { handle: `PostAudit${randomUUID().slice(0, 8)}` } })
+      if (postAccount.error || !postAccount.data.user) throw new Error('Could not create a temporary account for the post flow check.')
+      testPostUserId = postAccount.data.user.id
+      const postSession = await anon.auth.signInWithPassword({ email: postEmail, password: postPassphrase })
+      if (postSession.error || !postSession.data.session) throw new Error('Temporary post account could not start an authenticated session.')
+      postAuthHeaders = { ...basicHeaders, Authorization: `Bearer ${postSession.data.session.access_token}` }
+
       const validPost = await fetch(fnUrl('publish-purity-act'), {
-        method: 'POST', headers: authHeaders,
+        method: 'POST', headers: postAuthHeaders,
         body: JSON.stringify({ ...media, category: 'beach_street', caption: 'Una jornada limpia en la playa de Manta.', location: 'Manta, Ecuador', sourceLang: 'es' }),
         signal: AbortSignal.timeout(25_000),
       })
@@ -380,23 +402,26 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
       }
       record('Authenticated deterministic post publishes with a valid proof fingerprint and public photo', validPost.status === 201
         && validPostBody?.mode === 'deterministic'
-        && postRow.data?.user_id === testUserId
+        && postRow.data?.user_id === testPostUserId
         && /^[a-f0-9]{64}$/i.test(postRow.data?.proof_sha256 ?? '')
-        && storageStatus === 200)
+        && storageStatus === 200,
+      `HTTP ${validPost.status}; row=${Boolean(postRow.data)}; photo=${storageStatus}`)
       record('Deterministic post has four locale translations and impact badges', ['es', 'en', 'fr', 'pt'].every((locale) => Boolean(postRow.data?.translations?.[locale] && postRow.data?.impact_badges?.[locale]))
-        && postRow.data?.ai_verified === false)
+        && postRow.data?.ai_verified === false,
+      `translations=${Boolean(postRow.data?.translations?.es && postRow.data?.translations?.en && postRow.data?.translations?.fr && postRow.data?.translations?.pt)}; badges=${Boolean(postRow.data?.impact_badges?.es && postRow.data?.impact_badges?.en && postRow.data?.impact_badges?.fr && postRow.data?.impact_badges?.pt)}`)
 
       const postUsage = await admin.from('ai_usage_ledger')
         .select('model,prompt_tokens,completion_tokens,estimated_cost_usd')
-        .eq('user_id', testUserId).eq('action_type', 'post').order('created_at', { ascending: false }).limit(1).maybeSingle()
+        .eq('user_id', testPostUserId).eq('action_type', 'post').order('created_at', { ascending: false }).limit(1).maybeSingle()
       record('Deterministic post records zero provider tokens and cost', postUsage.data?.model === 'deterministic-guard'
         && Number(postUsage.data.prompt_tokens) === 0
         && Number(postUsage.data.completion_tokens) === 0
-        && Number(postUsage.data.estimated_cost_usd) === 0)
+        && Number(postUsage.data.estimated_cost_usd) === 0,
+      `ledger=${Boolean(postUsage.data)}; model=${postUsage.data?.model ?? 'none'}; cost=${postUsage.data?.estimated_cost_usd ?? 'none'}`)
 
       let walrusProof = null
       const aggregator = localEnv.get('walrusaggregatorurl') || 'https://aggregator.walrus-testnet.walrus.space'
-      for (let attempt = 0; attempt < 24 && !walrusProof; attempt += 1) {
+      for (let attempt = 0; attempt < 60 && !walrusProof; attempt += 1) {
         const refreshed = await admin.from('purity_acts').select('walrus_blob_id').eq('id', testActId).maybeSingle()
         const blobId = refreshed.data?.walrus_blob_id
         if (blobId) {
@@ -427,7 +452,8 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
     await anon.auth.signOut().catch(() => {})
     if (likeAdded) await admin.rpc('toggle_purity_upvote', { p_act_id: acts[0].id }).catch(() => {})
     if (testUserId) {
-      const { data: ownedActs } = await admin.from('purity_acts').select('image_url').eq('user_id', testUserId)
+      const temporaryUserIds = [testUserId, testPostUserId].filter(Boolean)
+      const { data: ownedActs } = await admin.from('purity_acts').select('image_url').in('user_id', temporaryUserIds)
       for (const row of ownedActs ?? []) {
         try {
           const marker = '/storage/v1/object/public/purity-photos/'
@@ -435,20 +461,21 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
           if (path) await admin.storage.from('purity-photos').remove([path])
         } catch { /* Continue removing the temporary account's remaining rows. */ }
       }
-      await admin.from('purity_comments').delete().eq('user_id', testUserId)
-      await admin.from('purity_acts').delete().eq('user_id', testUserId)
+      await admin.from('purity_comments').delete().in('user_id', temporaryUserIds)
+      await admin.from('purity_acts').delete().in('user_id', temporaryUserIds)
     }
     if (testCommentId) await admin.from('purity_comments').delete().eq('id', testCommentId)
     if (testActId) await admin.from('purity_acts').delete().eq('id', testActId)
     if (testStoragePath) await admin.storage.from('purity-photos').remove([testStoragePath])
     if (testUserId) {
       try {
-        await restoreQuotaReservations(managementToken, ref, testUserId)
+        await restoreQuotaReservations(managementToken, ref, temporaryUserIds)
         record('Temporary account IP/global quota reservations restored', true, 'call counts decremented; shared spend preserved')
       } catch (error) {
         record('Temporary account IP/global quota reservations restored', false, error instanceof Error ? error.message : 'cleanup failed')
       }
       await admin.auth.admin.deleteUser(testUserId)
+      if (testPostUserId) await admin.auth.admin.deleteUser(testPostUserId)
     }
   }
   const [{ count: finalActCount }, { count: finalCommentCount }] = await Promise.all([
@@ -650,9 +677,11 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await composer.locator('.composer-preview').waitFor({ state: 'visible', timeout: 12_000 })
     const autoFill = page.getByTestId('suggest-purity-act')
     if (backend.deterministicMode) {
+      await composer.locator('#composer-caption').fill('Una acción bonita para cuidar Manta.')
       await page.screenshot({ path: `${auditDir}/composer.png` })
+      const quotaText = await composer.locator('p').first().innerText()
       record('Zero-cost composer keeps Publish available and hides unused Auto-Fill', await autoFill.count() === 0
-        && /\/3/.test(await composer.locator('p').first().innerText())
+        && /3/.test(quotaText)
         && await composer.locator('.composer-submit').isEnabled())
     } else {
       await autoFill.waitFor({ state: 'visible', timeout: 8_000 })

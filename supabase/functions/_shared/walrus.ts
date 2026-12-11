@@ -24,13 +24,14 @@ export async function archivePurityProof(proof: PurityProofArchive): Promise<str
     return null
   }
 
-  const endpoint = `${publisher.toString().replace(/\/$/, '')}/v1/blobs`
+  const endpoint = `${publisher.toString().replace(/\/$/, '')}/v1/blobs?epochs=5`
   try {
     const response = await fetch(endpoint, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(proof),
-      signal: AbortSignal.timeout(3_000),
+      // EdgeRuntime.waitUntil keeps this archival task off the user response path.
+      signal: AbortSignal.timeout(20_000),
     })
     if (!response.ok) return null
 
