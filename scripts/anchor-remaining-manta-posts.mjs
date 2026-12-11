@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { SuiGrpcClient } from '@mysten/sui/grpc'
+import { SuiGraphQLClient } from '@mysten/sui/graphql'
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519'
 import { Transaction } from '@mysten/sui/transactions'
 
@@ -14,6 +15,7 @@ const handles = [
   'BrisaMurcielago#14', 'YetiCostero#88', 'GlaciarVerde#09', 'ManabiPuro#51', 'SolCostero#21',
   'MareaClara#64', 'BrisaAzul#108', 'YetiPacifico#93', 'EcoEsteros#45', 'HieloVerde#17',
 ]
+const graphQlClient = new SuiGraphQLClient({ network: 'testnet', url: 'https://graphql.testnet.sui.io/graphql' })
 
 function parseEnv(source) {
   return new Map(source.split(/\r?\n/).flatMap((line) => {
@@ -112,14 +114,12 @@ async function loadDeployer() {
 
 async function graphQlTransaction(digest) {
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    const response = await fetch('https://graphql.testnet.sui.io/graphql', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: 'query($digest:String!){transaction(digest:$digest){digest effects{status}}}', variables: { digest } }),
+    const payload = await graphQlClient.query({
+      query: 'query($digest:String!){transaction(digest:$digest){digest effects{status}}}',
+      variables: { digest },
       signal: AbortSignal.timeout(20_000),
     })
-    const payload = await response.json()
-    if (!response.ok || payload.errors?.length) throw new Error('Sui Testnet GraphQL could not verify the anchor transaction.')
+    if (payload.errors?.length) throw new Error('Sui Testnet GraphQL could not verify the anchor transaction.')
     const transaction = payload.data?.transaction
     const status = transaction?.effects?.status
     const success = typeof status === 'object' ? status.status : status
@@ -131,15 +131,13 @@ async function graphQlTransaction(digest) {
 
 async function readAnchorEvents(packageId) {
   const query = `query { events(first:50, filter:{type:"${packageId}::purity::PurityProofAnchored"}) { nodes { transaction { digest } contents { json } } } }`
-  const response = await fetch('https://graphql.testnet.sui.io/graphql', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query }),
+  const payload = await graphQlClient.query({
+    query,
     signal: AbortSignal.timeout(20_000),
   })
-  const payload = await response.json()
-  if (!response.ok || payload.errors?.length) throw new Error('Sui Testnet GraphQL could not read proof-anchor events.')
-  return new Map((payload.data?.events?.nodes ?? []).flatMap((event) => {
+  if (payload.errors?.length) throw new Error('Sui Testnet GraphQL could not read proof-anchor events.')
+  const events = payload.data?.events?.nodes ?? []
+  return new Map(events.flatMap((event) => {
     const actHash = event.contents?.json?.act_id_hash
     const digest = event.transaction?.digest
     return typeof actHash === 'string' && typeof digest === 'string' ? [[actHash, digest]] : []
