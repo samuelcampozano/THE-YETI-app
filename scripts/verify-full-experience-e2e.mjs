@@ -678,11 +678,16 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     const autoFill = page.getByTestId('suggest-purity-act')
     if (backend.deterministicMode) {
       await composer.locator('#composer-caption').fill('Una acción bonita para cuidar Manta.')
+      await page.waitForFunction(() => {
+        const submit = document.querySelector('.composer-submit')
+        return submit instanceof HTMLButtonElement && !submit.disabled
+      }, undefined, { timeout: 15_000 })
       await page.screenshot({ path: `${auditDir}/composer.png` })
       const quotaText = await composer.locator('p').first().innerText()
       record('Zero-cost composer keeps Publish available and hides unused Auto-Fill', await autoFill.count() === 0
         && /3/.test(quotaText)
-        && await composer.locator('.composer-submit').isEnabled())
+        && await composer.locator('.composer-submit').isEnabled(),
+      `Auto-Fill buttons=${await autoFill.count()}; publishDisabled=${await composer.locator('.composer-submit').isDisabled()}`)
     } else {
       await autoFill.waitFor({ state: 'visible', timeout: 8_000 })
       await page.screenshot({ path: `${auditDir}/composer.png` })
@@ -697,6 +702,8 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     mobile.on('requestfailed', (request) => failures.push(request.url()))
     mobile.on('response', (response) => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`) })
     await mobile.goto(siteUrl, { waitUntil: 'networkidle', timeout: 60_000 })
+    await mobile.locator('.feed-photo').evaluateAll((images) => images.forEach((image) => { image.loading = 'eager' }))
+    await mobile.waitForFunction(() => [...document.querySelectorAll('.feed-photo')].every((image) => image.complete && image.naturalWidth > 0), undefined, { timeout: 30_000 })
     await mobile.screenshot({ path: `${auditDir}/mobile.png`, fullPage: true })
     const noOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     const dock = mobile.locator('.mobile-bottom-nav')
