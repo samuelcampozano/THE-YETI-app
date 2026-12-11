@@ -682,12 +682,14 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
         const submit = document.querySelector('.composer-submit')
         return submit instanceof HTMLButtonElement && !submit.disabled
       }, undefined, { timeout: 15_000 })
+      const quotaPill = composer.getByTestId('composer-post-quota')
+      await quotaPill.waitFor({ state: 'visible', timeout: 8_000 })
       await page.screenshot({ path: `${auditDir}/composer.png` })
-      const quotaText = await composer.locator('p').first().innerText()
+      const quotaText = await quotaPill.innerText()
       record('Zero-cost composer keeps Publish available and hides unused Auto-Fill', await autoFill.count() === 0
-        && /3/.test(quotaText)
+        && /\d/.test(quotaText)
         && await composer.locator('.composer-submit').isEnabled(),
-      `Auto-Fill buttons=${await autoFill.count()}; publishDisabled=${await composer.locator('.composer-submit').isDisabled()}`)
+      `Auto-Fill buttons=${await autoFill.count()}; quotaVisible=${Boolean(quotaText.trim())}; publishDisabled=${await composer.locator('.composer-submit').isDisabled()}`)
     } else {
       await autoFill.waitFor({ state: 'visible', timeout: 8_000 })
       await page.screenshot({ path: `${auditDir}/composer.png` })

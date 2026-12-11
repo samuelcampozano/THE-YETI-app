@@ -304,7 +304,7 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
                 <input ref={inputRef} className="sr-only" type="file" accept="image/*" capture="environment" onChange={(event) => void choosePhoto(event.target.files?.[0])} />
               </div>
 
-              {user && quota && <p style={{ margin: '7px 0 0', color: '#64839A', fontSize: 11 }}>
+              {user && quota && <p data-testid="composer-post-quota" style={{ margin: '7px 0 0', color: '#64839A', fontSize: 11 }}>
                 {t('composer.quotaPosts', { remaining: quota.remaining.post, limit: quota.limits.post })}{aiEnabled && <> · {t('composer.quotaSuggestions', { remaining: quota.remaining.suggest, limit: quota.limits.suggest })}</>}
               </p>}
               {suggestionNotice && <p className="composer-suggestion-notice" role="status" style={{ margin: '8px 0 0', color: '#53758a', fontSize: 12 }}>{suggestionNotice}</p>}
