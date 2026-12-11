@@ -75,7 +75,8 @@ The Testnet publisher and aggregator are the official public endpoints: `https:/
 - Wallet-link signature verification sets `checkAddressAliases: true`; the verifier uses the network-confirmed address rather than deriving identity from a public key.
 - Walrus Testnet stores compact, public proof documents. The feed retains blob IDs and transaction digests for independent inspection.
 - Supabase Auth, Row Level Security, Realtime, and a four-language Spanish, English, French, and Portuguese interface.
-- Cerebras moderation, translation, and quota architecture is documented separately. Only describe provider-backed moderation as active if `CEREBRAS_API_KEY` is present in the live Edge Function secrets and the provider endpoint is enabled. No Cerebras request is needed to verify this submission's chain artifacts.
+- **Zero-cost dual-mode guardrails:** with `CEREBRAS_API_KEY` absent, authenticated posts and comments use deterministic text/media validation, four-locale schema-compatible content, daily quotas, SHA-256 proofs, and non-blocking Walrus archival at `$0.00` model spend. This path does not semantically classify image content or translate copy. Adding the key to Supabase Edge Function Secrets activates Cerebras Qwen vision and gpt-oss comment pipelines without frontend changes.
+- User JWT checks, RLS write lockdown, and per-user, per-IP, and global call limits remain active in both modes. No Cerebras request is needed to verify this submission's chain artifacts.
 
 ## 3:30-minute demo recording outline
 

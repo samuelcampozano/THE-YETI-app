@@ -1,6 +1,29 @@
 # YetiPure Cerebras Pipeline
 
-## Architecture
+## Dual-mode architecture
+
+The Edge Functions support a zero-cost deterministic path when `CEREBRAS_API_KEY` is absent, and the Cerebras path when that Edge Function secret is present. A capability request to `suggest-purity-act` reports the active mode; the composer hides Auto-Fill and its unused quota meter while deterministic mode is active. No browser bundle or local Vite setting contains the provider key.
+
+```text
+Authenticated request ──> User JWT ──> daily/user/IP/global quota reservation
+                                      │
+                     ┌────────────────┴────────────────┐
+                     │                                 │
+          no CEREBRAS_API_KEY               CEREBRAS_API_KEY present
+                     │                                 │
+       deterministic text/media guard         Qwen vision / gpt-oss
+       $0 model spend; no semantic            moderation + translations
+       image classification                  + impact badges
+                     └────────────────┬────────────────┘
+                                      │ approved
+                           private Storage + Postgres
+                                      │
+                       SHA-256 proof + async Walrus archive
+```
+
+The no-key path validates text length and common spam/safety patterns, checks JPEG/PNG signatures and media size, assigns deterministic category impact labels, stores the original caption under all four locale keys, and archives the post proof to Walrus. It does not run a vision model: image semantics such as violence, nudity, or off-topic content cannot be reliably classified without an inference service. The Cerebras path retains semantic vision review and idiomatic language translation.
+
+## Cerebras architecture
 
 ```text
 Photo composer ── 512 px JPEG ──> suggest-purity-act ──> Qwen vision
@@ -18,7 +41,7 @@ All three functions ──> Postgres check_ai_rate_limit (6 requests/minute per 
 Public browser ── read-only RLS ──> acts, comments, and photos
 ```
 
-The browser sends a compressed 512 × 512 JPEG data URI for suggestions and model review, plus a separate full-resolution JPEG for approved uploads. The functions read the API key and service-role key from Supabase Edge Function secrets; neither key enters the browser bundle or Git history. Storage and database writes use the service role only after the gatekeeper approves content. The public client retains read access and Realtime subscriptions.
+When the provider key is configured, the browser sends a compressed 512 × 512 JPEG data URI for suggestions and model review, plus a separate full-resolution JPEG for approved uploads. The functions read the API key and service-role key from Supabase Edge Function secrets; neither key enters the browser bundle or Git history. Storage and database writes use the service role only after the active guard approves content. The public client retains read access and Realtime subscriptions.
 
 ## Model choices
 
@@ -35,15 +58,17 @@ After the three functions were deployed and checked, the RLS lockdown removed pu
 
 ## Accounts and daily budget shield
 
-Email accounts receive a persistent Yeti profile at signup. Public browsing stays open, while posting, commenting, suggestions, and upvotes require a verified user session. The Edge Functions validate that session, load the saved profile identity, and only then check quotas and invoke a model. Each function still runs the Cerebras gatekeeper before any new post or comment reaches Storage or Postgres.
+Email accounts receive a persistent Yeti profile at signup. Public browsing stays open, while posting, commenting, suggestions, and upvotes require a verified user session. The Edge Functions validate the session, load the saved profile identity, and check quotas before choosing the deterministic or provider-backed path. In model mode, the Cerebras gatekeeper runs before any new post or comment reaches Storage or Postgres.
 
-The quota RPC uses transaction-scoped advisory locks and enforces these ceilings before model calls:
+The quota RPC uses transaction-scoped advisory locks and enforces these ceilings before provider calls. In deterministic mode, user and IP call limits still apply even though model spend is zero:
 
 - Per user: at most 3 AI calls per minute, 3 posts per UTC day, 10 comments per UTC day, and 5 suggestions per UTC day.
 - Per IP hash: at most 15 total AI calls per UTC day across accounts.
-- Global: at most 120 AI calls or $0.15 estimated model cost per UTC day. A small per-action reservation is charged before the model call and reconciled to provider-reported token usage afterward.
+- Global: at most 120 AI calls or $0.15 estimated model cost per UTC day. Model mode reserves a small per-action budget before the call and reconciles provider-reported token usage afterward; deterministic mode counts the request without charging the model-cost budget.
 
 The private usage ledger records account, action, hashed IP, model, prompt/completion tokens, and estimated cost. Private daily IP and global counters preserve those two shared limits when an account is removed. `get_my_ai_quota()` returns each signed-in Yeti's current limits, usage, remaining slots, and UTC reset time.
+
+When the provider secret is absent, Auth, the same quota RPCs, RLS lockdown, and server-side writes remain enforced. The deterministic guard keeps actual provider cost at zero, while daily action and IP call ceilings still apply. This path uses identity text maps rather than translated copy and cannot semantically inspect photos. Adding `CEREBRAS_API_KEY` to Supabase Edge Function Secrets activates model-backed review and translations without changing the frontend or editing local environment files.
 
 ## Live measurements
 
@@ -68,7 +93,7 @@ Post review: (764 × $0.99 + 144 × $1.49) / 1,000,000 = $0.00097092
 $5 / $0.00097092 ≈ 5,149 verified multimodal posts
 ```
 
-That estimate counts one gatekeeper call per post. Optional features add their measured usage:
+That historical estimate counts one Cerebras gatekeeper call per post. Optional provider-backed features add their measured usage:
 
 ```text
 Auto-Fill suggestion: (522 × $0.99 + 47 × $1.49) / 1,000,000 = $0.00058681
@@ -79,10 +104,9 @@ At these measured token counts, using Auto-Fill and one comment on every post wo
 
 ## Reproduce
 
-1. Put the Supabase Management API token and Cerebras API key in the ignored local `.env`; keep only the Supabase URL, publishable key, and service-role key in ignored `.env.local`.
-2. Run `node scripts/sync-cerebras-secret.mjs` to sync the Edge Function secret and record tiny model smoke metrics.
-3. Apply `supabase/cerebras_impact_migration.sql`, deploy the three functions with `npx supabase functions deploy suggest-purity-act publish-purity-act publish-purity-comment --remote=<project-ref> --no-verify-jwt`, and run `node scripts/backfill-cerebras-impact.mjs`.
-4. Verify the function endpoints, then apply `supabase/lockdown_rls_migration.sql`.
-5. Run `npx tsc --noEmit`, `npm run build`, and `YETIPURE_URL=https://samuelcampozano.github.io/THE-YETI-app/ node scripts/verify-cerebras-e2e.mjs`.
+1. Keep `CEREBRAS_API_KEY` absent for deterministic zero-cost mode, or add it directly to Supabase Edge Function Secrets to activate provider-backed checks. Do not place it in frontend variables.
+2. Apply `supabase/cerebras_impact_migration.sql` and deploy the three functions with `npx supabase functions deploy suggest-purity-act publish-purity-act publish-purity-comment --remote=<project-ref> --no-verify-jwt`.
+3. Confirm `GET /functions/v1/suggest-purity-act` reports the expected mode, and confirm the private key is never returned or included in browser assets.
+4. Run `npx tsc --noEmit`, `npm run build`, and `node scripts/verify-full-experience-e2e.mjs`. The suite performs authenticated deterministic writes when the key is absent; it does not issue billable model requests by default. Teardown removes its temporary rows, Storage object, user, and only the IP/global call-count reservations grouped from that user's ledger rows. It preserves shared model spend and other users' quota usage. When the provider secret is present, model-backed write and suggestion tests are skipped unless they are explicitly opted into outside the default suite.
 
 The production audit passed 24 checks: all ten existing Manta posts and their 23 comments remained unchanged; each post and comment rendered in all four locales; rejected content created no database rows or Storage objects; direct public writes to acts, comments, and photo storage were blocked; approved content was cleaned up after write verification; photos and logo loaded; and the production browser reported no failed requests, console errors, horizontal overflow, or key leakage in the bundle.

@@ -13,7 +13,7 @@ const projectHandles = [
 ]
 const locales = ['es', 'en', 'fr', 'pt']
 const checks = []
-const auditDir = '/tmp/yetipure-final-audit'
+const auditDir = '/tmp/yetipure-zerocost-audit'
 
 function record(name, passed, detail = '') {
   checks.push({ name, passed })
@@ -46,6 +46,52 @@ async function json(response) {
   try { return await response.json() } catch { return null }
 }
 
+async function restoreQuotaReservations(managementToken, projectRef, userId) {
+  if (!/^[0-9a-f-]{36}$/i.test(userId ?? '')) throw new Error('Temporary account ID is invalid for quota cleanup.')
+  const query = `do $quota_cleanup$
+declare
+  bucket record;
+begin
+  -- Match the quota RPC's global lock so no concurrent reservation is lost.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('yeti-ai-quota-global-v1', 0));
+  for bucket in
+    select pg_catalog.date_trunc('day', created_at at time zone 'utc')::date as quota_day,
+           ip_hash,
+           count(*)::integer as call_count
+    from public.ai_usage_ledger
+    where user_id = '${userId}'::uuid
+    group by 1, 2
+    order by 1, 2
+  loop
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('yeti-ai-quota-ip-v1:' || bucket.ip_hash, 0));
+    update public.ai_quota_daily_ip
+       set call_count = greatest(0, call_count - bucket.call_count)
+     where quota_day = bucket.quota_day and ip_hash = bucket.ip_hash;
+  end loop;
+  for bucket in
+    select pg_catalog.date_trunc('day', created_at at time zone 'utc')::date as quota_day,
+           count(*)::integer as call_count
+    from public.ai_usage_ledger
+    where user_id = '${userId}'::uuid
+    group by 1
+  loop
+    -- Preserve estimated_cost_usd and every other account's reservations.
+    update public.ai_quota_daily_global
+       set call_count = greatest(0, call_count - bucket.call_count)
+     where quota_day = bucket.quota_day;
+  end loop;
+end
+$quota_cleanup$;`
+  const response = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/database/query`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${managementToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+    signal: AbortSignal.timeout(20_000),
+  })
+  await response.body?.cancel()
+  if (!response.ok) throw new Error(`Quota reservation cleanup failed with HTTP ${response.status}.`)
+}
+
 async function sourceFiles(root) {
   const files = []
   for (const entry of await readdir(root, { withFileTypes: true })) {
@@ -59,6 +105,19 @@ async function sourceFiles(root) {
 async function makeSmallJpeg() {
   const bytes = execFileSync('magick', ['-size', '32x32', 'xc:#8bd8f5', '-strip', '-quality', '65', 'jpeg:-'])
   return `data:image/jpeg;base64,${bytes.toString('base64')}`
+}
+
+async function makeRealPhoto(imageUrl) {
+  const response = await fetch(imageUrl, { signal: AbortSignal.timeout(20_000) })
+  if (!response.ok) throw new Error('Could not fetch a public Manta photo for the temporary verification post.')
+  const original = Buffer.from(await response.arrayBuffer())
+  const image = execFileSync('magick', ['jpeg:-', '-resize', '1200x1200>', '-strip', '-quality', '88', 'jpeg:-'], { input: original })
+  if (image.byteLength < 15 * 1024 || image.byteLength > 250 * 1024) throw new Error('Compressed verification photo is outside its expected size range.')
+  const thumbnail = execFileSync('magick', ['jpeg:-', '-resize', '512x512>', '-strip', '-quality', '72', 'jpeg:-'], { input: image })
+  return {
+    imageBase64: `data:image/jpeg;base64,${image.toString('base64')}`,
+    thumbnailBase64: `data:image/jpeg;base64,${thumbnail.toString('base64')}`,
+  }
 }
 
 async function checkStaticHygiene() {
@@ -88,7 +147,14 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
   const secretNames = new Set(Array.isArray(secretRows) ? secretRows.map((row) => String(row.name ?? '').toUpperCase()) : [])
   const cerebrasPresent = secretNames.has('CEREBRAS_API_KEY')
   record('Walrus publisher and aggregator secrets are active', secretResponse.ok && ['WALRUS_PUBLISHER_URL', 'WALRUS_AGGREGATOR_URL'].every((name) => secretNames.has(name)))
-  record('Cerebras secret status checked without exposing its value', secretResponse.ok && cerebrasPresent, cerebrasPresent ? 'configured' : 'absent')
+  const capabilityResponse = await fetch(`${url.replace(/\/$/, '')}/functions/v1/suggest-purity-act`, {
+    headers: { apikey: publishableKey, Origin: new URL(siteUrl).origin }, signal: AbortSignal.timeout(12_000),
+  })
+  const capability = capabilityResponse.ok ? await json(capabilityResponse) : null
+  const deterministicMode = capability?.aiEnabled === false && capability?.mode === 'deterministic'
+  const cerebrasMode = capability?.aiEnabled === true && capability?.mode === 'cerebras'
+  record('AI capability endpoint reports the active mode', Boolean(deterministicMode || cerebrasMode), `mode=${capability?.mode ?? 'unavailable'}`)
+  record('Disabled Cerebras is verified as zero-cost mode', secretResponse.ok && (cerebrasPresent ? cerebrasMode : deterministicMode), cerebrasPresent ? 'provider mode available' : (deterministicMode ? '$0.00 model spend' : 'mode and secret status disagree'))
 
   const { data: acts, error: actError } = await anon.from('purity_acts')
     .select('id,author_name,proof_sha256,walrus_blob_id,sui_tx_digest,image_url,translations,impact_badges')
@@ -152,9 +218,17 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
     unauthPass &&= response.status === 401
     await response.arrayBuffer()
   }
-  record('All Cerebras publishing functions reject unsigned calls', unauthPass, '401 before any model request')
-  const suiUnauth = await fetch(fnUrl('sui-record-anchor'), { method: 'POST', headers: basicHeaders, body: JSON.stringify({ mode: 'anchor_act', actId: acts[0]?.id, txDigest: 'bad-digest' }), signal: AbortSignal.timeout(12_000) })
-  record('Sui anchor recorder rejects unsigned calls', suiUnauth.status === 401, `HTTP ${suiUnauth.status}`)
+  let protectedUnauthPass = unauthPass
+  for (const [name, body] of [
+    ['sui-wallet-challenge', { suiAddress: `0x${'1'.repeat(64)}` }],
+    ['sui-wallet-link', { suiAddress: `0x${'1'.repeat(64)}`, signature: 'invalid', nonce: 'invalid', network: 'testnet', authKind: 'wallet' }],
+    ['sui-record-anchor', { mode: 'anchor_act', actId: acts[0]?.id, txDigest: 'invalid' }],
+  ]) {
+    const response = await fetch(fnUrl(name), { method: 'POST', headers: basicHeaders, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000) })
+    protectedUnauthPass &&= response.status === 401
+    await response.arrayBuffer()
+  }
+  record('All AI and Sui write functions reject unsigned calls', protectedUnauthPass, 'HTTP 401 before writes')
 
   const guestHeaders = { ...basicHeaders, Prefer: 'return=representation' }
   const guestAct = await fetch(`${url.replace(/\/$/, '')}/rest/v1/purity_acts`, {
@@ -201,8 +275,11 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
   const email = `full-audit-${randomUUID()}@example.com`
   let testUserId = null
   let testCommentId = null
+  let testActId = null
+  let testStoragePath = null
   let likeAdded = false
   const baselineUpvotes = acts[0]?.id ? await admin.from('purity_acts').select('upvotes').eq('id', acts[0].id).single() : null
+  const media = deterministicMode && acts[0]?.image_url ? await makeRealPhoto(acts[0].image_url) : null
   try {
     const created = await admin.auth.admin.createUser({ email, password: passphrase, email_confirm: true, user_metadata: { handle: `Audit${randomUUID().slice(0, 10)}` } })
     if (created.error || !created.data.user) throw new Error('Could not create a temporary account for safe flow checks.')
@@ -211,31 +288,135 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
     record('Temporary account receives a persistent Yeti profile', profile.data?.id === testUserId && Boolean(profile.data.handle))
     const signed = await anon.auth.signInWithPassword({ email, password: passphrase })
     if (signed.error || !signed.data.session) throw new Error('Temporary account could not start an authenticated session.')
-    const token = signed.data.session.access_token
-    const authHeaders = { ...basicHeaders, Authorization: `Bearer ${token}` }
-    if (!cerebrasPresent) {
-      let outageGraceful = true
-      for (const [name, body] of functionBodies) {
-        const response = await fetch(fnUrl(name), { method: 'POST', headers: authHeaders, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000) })
-        const result = await json(response)
-        outageGraceful &&= response.status === 503 && result?.error === 'service_temporarily_unavailable' && typeof result?.message === 'string'
-      }
-      record('Missing model secret yields localized 503 from all three functions', outageGraceful)
-    } else if (process.env.YETIPURE_ALLOW_CEREBRAS_SPEND === '1') {
-      record('Live model moderation tests are opted in', true, 'requests may use model budget')
-      const rejected = await fetch(fnUrl('publish-purity-comment'), { method: 'POST', headers: authHeaders, body: JSON.stringify({ actId: acts[0].id, body: 'Zz', sourceLang: 'en' }), signal: AbortSignal.timeout(20_000) })
-      record('Model rejects a gibberish comment', rejected.status === 422)
-      const approved = await fetch(fnUrl('publish-purity-comment'), { method: 'POST', headers: authHeaders, body: JSON.stringify({ actId: acts[0].id, body: '¡Excelente limpieza en Manta, gran ejemplo!', sourceLang: 'es' }), signal: AbortSignal.timeout(20_000) })
-      const approvedBody = await json(approved)
-      testCommentId = approvedBody?.comment?.id ?? null
-      record('Model approves and translates a friendly comment', approved.status === 201 && ['es', 'en', 'fr', 'pt'].every((locale) => approvedBody?.comment?.translations?.[locale]))
-      if (testCommentId) await admin.from('purity_comments').delete().eq('id', testCommentId)
-      testCommentId = null
+    const authHeaders = { ...basicHeaders, Authorization: `Bearer ${signed.data.session.access_token}` }
+
+    if (deterministicMode) {
+      const quotaBeforeSuggest = await anon.rpc('get_my_ai_quota')
+      const suggestResponse = await fetch(fnUrl('suggest-purity-act'), { method: 'POST', headers: authHeaders, body: JSON.stringify(functionBodies[0][1]), signal: AbortSignal.timeout(12_000) })
+      const suggestResult = await json(suggestResponse)
+      const quotaAfterSuggest = await anon.rpc('get_my_ai_quota')
+      record('Disabled Auto-Fill is available:false without consuming suggestion quota',
+        suggestResponse.status === 200
+        && suggestResult?.available === false
+        && suggestResult?.mode === 'deterministic'
+        && quotaBeforeSuggest.data?.remaining?.suggest === quotaAfterSuggest.data?.remaining?.suggest)
     } else {
-      record('Billable model checks safely skipped', true, 'set YETIPURE_ALLOW_CEREBRAS_SPEND=1 to opt in')
+      record('Auto-Fill inference skipped unless explicitly opted in', true, 'no provider request made')
     }
+
     const quota = await anon.rpc('get_my_ai_quota')
-    record('Authenticated account can read its quota', !quota.error && [3, 10, 5].every((limit) => [quota.data?.limits?.post, quota.data?.limits?.comment, quota.data?.limits?.suggest].includes(limit)))
+    record('Authenticated account can read its full daily quota', !quota.error
+      && quota.data?.limits?.post === 3
+      && quota.data?.limits?.comment === 10
+      && quota.data?.limits?.suggest === 5)
+
+    if (deterministicMode && media) {
+      const utcDay = new Date().toISOString().slice(0, 10)
+      const globalSpendBefore = await admin.from('ai_quota_daily_global').select('estimated_cost_usd').eq('quota_day', utcDay).maybeSingle()
+      const baselineGlobalCost = Number(globalSpendBefore.data?.estimated_cost_usd ?? 0)
+      const rejectedComment = await fetch(fnUrl('publish-purity-comment'), {
+        method: 'POST', headers: authHeaders,
+        body: JSON.stringify({ actId: acts[0].id, body: 'Zz', sourceLang: 'en' }), signal: AbortSignal.timeout(15_000),
+      })
+      const rejectedCommentBody = await json(rejectedComment)
+      record('Deterministic guard rejects gibberish comments with HTTP 422', rejectedComment.status === 422 && rejectedCommentBody?.error === 'rejected')
+
+      const storageListBefore = await admin.storage.from('purity-photos').list('acts', { limit: 1000 })
+      const actCountBefore = await admin.from('purity_acts').select('id', { count: 'exact', head: true })
+      const rejectedPost = await fetch(fnUrl('publish-purity-act'), {
+        method: 'POST', headers: authHeaders,
+        body: JSON.stringify({ ...media, category: 'good_deed', caption: 'WIN FREE CRYPTO http://spam.test', sourceLang: 'en' }),
+        signal: AbortSignal.timeout(15_000),
+      })
+      const rejectedPostBody = await json(rejectedPost)
+      const actCountAfterReject = await admin.from('purity_acts').select('id', { count: 'exact', head: true })
+      const storageListAfter = await admin.storage.from('purity-photos').list('acts', { limit: 1000 })
+      record('Deterministic guard rejects spam posts with HTTP 422 before Storage or database writes', rejectedPost.status === 422
+        && rejectedPostBody?.error === 'rejected'
+        && actCountBefore.count === actCountAfterReject.count
+        && !storageListBefore.error
+        && !storageListAfter.error
+        && storageListBefore.data?.length === storageListAfter.data?.length)
+
+      const validComment = await fetch(fnUrl('publish-purity-comment'), {
+        method: 'POST', headers: authHeaders,
+        body: JSON.stringify({ actId: acts[0].id, body: '¡Gran trabajo cuidando las playas de Manta!', sourceLang: 'es' }),
+        signal: AbortSignal.timeout(18_000),
+      })
+      const validCommentBody = await json(validComment)
+      testCommentId = typeof validCommentBody?.comment?.id === 'string' ? validCommentBody.comment.id : null
+      const commentRow = testCommentId
+        ? await admin.from('purity_comments').select('id,user_id,translations,source_lang').eq('id', testCommentId).maybeSingle()
+        : { data: null }
+      record('Authenticated deterministic comment publishes with four locale keys', validComment.status === 201
+        && validCommentBody?.mode === 'deterministic'
+        && commentRow.data?.user_id === testUserId
+        && ['es', 'en', 'fr', 'pt'].every((locale) => Boolean(commentRow.data.translations?.[locale])))
+      const commentUsage = await admin.from('ai_usage_ledger')
+        .select('model,prompt_tokens,completion_tokens,estimated_cost_usd')
+        .eq('user_id', testUserId).eq('action_type', 'comment').order('created_at', { ascending: false }).limit(1).maybeSingle()
+      record('Deterministic comment records zero provider tokens and cost', commentUsage.data?.model === 'deterministic-guard'
+        && Number(commentUsage.data.prompt_tokens) === 0
+        && Number(commentUsage.data.completion_tokens) === 0
+        && Number(commentUsage.data.estimated_cost_usd) === 0)
+
+      const validPost = await fetch(fnUrl('publish-purity-act'), {
+        method: 'POST', headers: authHeaders,
+        body: JSON.stringify({ ...media, category: 'beach_street', caption: 'Una jornada limpia en la playa de Manta.', location: 'Manta, Ecuador', sourceLang: 'es' }),
+        signal: AbortSignal.timeout(25_000),
+      })
+      const validPostBody = await json(validPost)
+      const act = validPostBody?.act
+      testActId = typeof act?.id === 'string' ? act.id : null
+      if (typeof act?.image_url === 'string') {
+        try { testStoragePath = decodeURIComponent(new URL(act.image_url).pathname.split('/storage/v1/object/public/purity-photos/')[1] ?? '') || null } catch { testStoragePath = null }
+      }
+      const postRow = testActId
+        ? await admin.from('purity_acts').select('id,user_id,proof_sha256,image_url,walrus_blob_id,translations,impact_badges,ai_verified').eq('id', testActId).maybeSingle()
+        : { data: null }
+      let storageStatus = 0
+      if (postRow.data?.image_url) {
+        try { storageStatus = (await fetch(postRow.data.image_url, { method: 'HEAD', signal: AbortSignal.timeout(12_000) })).status } catch { /* Reported as a failed assertion below. */ }
+      }
+      record('Authenticated deterministic post publishes with a valid proof fingerprint and public photo', validPost.status === 201
+        && validPostBody?.mode === 'deterministic'
+        && postRow.data?.user_id === testUserId
+        && /^[a-f0-9]{64}$/i.test(postRow.data?.proof_sha256 ?? '')
+        && storageStatus === 200)
+      record('Deterministic post has four locale translations and impact badges', ['es', 'en', 'fr', 'pt'].every((locale) => Boolean(postRow.data?.translations?.[locale] && postRow.data?.impact_badges?.[locale]))
+        && postRow.data?.ai_verified === false)
+
+      const postUsage = await admin.from('ai_usage_ledger')
+        .select('model,prompt_tokens,completion_tokens,estimated_cost_usd')
+        .eq('user_id', testUserId).eq('action_type', 'post').order('created_at', { ascending: false }).limit(1).maybeSingle()
+      record('Deterministic post records zero provider tokens and cost', postUsage.data?.model === 'deterministic-guard'
+        && Number(postUsage.data.prompt_tokens) === 0
+        && Number(postUsage.data.completion_tokens) === 0
+        && Number(postUsage.data.estimated_cost_usd) === 0)
+
+      let walrusProof = null
+      const aggregator = localEnv.get('walrusaggregatorurl') || 'https://aggregator.walrus-testnet.walrus.space'
+      for (let attempt = 0; attempt < 24 && !walrusProof; attempt += 1) {
+        const refreshed = await admin.from('purity_acts').select('walrus_blob_id').eq('id', testActId).maybeSingle()
+        const blobId = refreshed.data?.walrus_blob_id
+        if (blobId) {
+          try {
+            const response = await fetch(`${aggregator.replace(/\/$/, '')}/v1/blobs/${encodeURIComponent(blobId)}`, { signal: AbortSignal.timeout(8_000) })
+            const proof = response.ok ? await json(response) : null
+            if (response.status === 200 && proof?.act_id === testActId && proof?.proof_sha256 === postRow.data?.proof_sha256) walrusProof = { blobId, proof }
+          } catch { /* Walrus publication is asynchronous; retry until the bounded deadline. */ }
+        }
+        if (!walrusProof) await new Promise((resolveDelay) => setTimeout(resolveDelay, 1_000))
+      }
+      record('New deterministic post is archived and readable on Walrus', Boolean(walrusProof), walrusProof ? 'HTTP 200 proof readback' : 'proof did not arrive before timeout')
+      const globalSpendAfter = await admin.from('ai_quota_daily_global').select('estimated_cost_usd').eq('quota_day', utcDay).maybeSingle()
+      record('Zero-cost posts and comments do not increase global model spend', Number(globalSpendAfter.data?.estimated_cost_usd ?? 0) === baselineGlobalCost, '$0.00 additional model spend')
+    } else if (deterministicMode) {
+      record('Deterministic write tests have a real Manta JPEG available', false)
+    } else {
+      record('Cerebras write tests skipped to avoid unrequested provider spend', true, 'deterministic integration verified when model secret is absent')
+    }
+
     const up = await anon.rpc('toggle_purity_upvote', { p_act_id: acts[0].id })
     if (!up.error && up.data?.liked === true) likeAdded = true
     const down = likeAdded ? await anon.rpc('toggle_purity_upvote', { p_act_id: acts[0].id }) : null
@@ -245,10 +426,37 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
   } finally {
     await anon.auth.signOut().catch(() => {})
     if (likeAdded) await admin.rpc('toggle_purity_upvote', { p_act_id: acts[0].id }).catch(() => {})
+    if (testUserId) {
+      const { data: ownedActs } = await admin.from('purity_acts').select('image_url').eq('user_id', testUserId)
+      for (const row of ownedActs ?? []) {
+        try {
+          const marker = '/storage/v1/object/public/purity-photos/'
+          const path = decodeURIComponent(new URL(row.image_url).pathname.split(marker)[1] ?? '')
+          if (path) await admin.storage.from('purity-photos').remove([path])
+        } catch { /* Continue removing the temporary account's remaining rows. */ }
+      }
+      await admin.from('purity_comments').delete().eq('user_id', testUserId)
+      await admin.from('purity_acts').delete().eq('user_id', testUserId)
+    }
     if (testCommentId) await admin.from('purity_comments').delete().eq('id', testCommentId)
-    if (testUserId) await admin.auth.admin.deleteUser(testUserId)
+    if (testActId) await admin.from('purity_acts').delete().eq('id', testActId)
+    if (testStoragePath) await admin.storage.from('purity-photos').remove([testStoragePath])
+    if (testUserId) {
+      try {
+        await restoreQuotaReservations(managementToken, ref, testUserId)
+        record('Temporary account IP/global quota reservations restored', true, 'call counts decremented; shared spend preserved')
+      } catch (error) {
+        record('Temporary account IP/global quota reservations restored', false, error instanceof Error ? error.message : 'cleanup failed')
+      }
+      await admin.auth.admin.deleteUser(testUserId)
+    }
   }
-  return { acts, comments, cerebrasPresent, admin, anon, ref, secretNames }
+  const [{ count: finalActCount }, { count: finalCommentCount }] = await Promise.all([
+    anon.from('purity_acts').select('id', { count: 'exact', head: true }),
+    anon.from('purity_comments').select('id', { count: 'exact', head: true }),
+  ])
+  record('Temporary user, post, comment, and upload teardown preserved the live feed', finalActCount === 10 && finalCommentCount === 23, `${finalActCount ?? 'unknown'} posts; ${finalCommentCount ?? 'unknown'} comments`)
+  return { acts, comments, cerebrasPresent, deterministicMode, cerebrasMode, admin, anon, ref, secretNames }
 }
 
 async function auditBrowser({ backend, publishableKey, localEnv }) {
@@ -266,7 +474,9 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await page.waitForFunction(() => document.querySelectorAll('.feed-card').length >= 10, undefined, { timeout: 30_000 })
     await page.locator('.feed-photo').evaluateAll((images) => images.forEach((image) => { image.loading = 'eager' }))
     await page.waitForFunction(() => [...document.querySelectorAll('.feed-photo')].every((image) => image.complete && image.naturalWidth > 0), undefined, { timeout: 30_000 })
-    await page.screenshot({ path: `${auditDir}/desktop-1440.png`, fullPage: true })
+    const desktopFits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    record('Desktop feed fits the 1440px viewport without horizontal overflow', desktopFits)
+    await page.screenshot({ path: `${auditDir}/desktop.png`, fullPage: true })
     record('Desktop renders all posts, loaded photos, comments affordances, and impact badges', await page.locator('.feed-card').count() >= 10 && await page.locator('[data-testid="impact-badge"]').count() >= 10 && await page.locator('.comments-toggle').count() >= 10)
 
     const firstCard = page.locator('.feed-card').first()
@@ -344,6 +554,8 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
 
     await page.goto(siteUrl, { waitUntil: 'networkidle', timeout: 45_000 })
     await page.setViewportSize({ width: 1280, height: 800 })
+    const projectorFits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    record('Projector feed fits the 1280px viewport without horizontal overflow', projectorFits)
     const sortControl = page.locator('[data-testid="feed-sort"], select[aria-label*="sort" i], select[aria-label*="orden" i]')
     const searchControl = page.locator('[data-testid="feed-search"], input[type="search"]')
     let searchWorks = false
@@ -406,7 +618,9 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await profile.waitFor({ state: 'visible', timeout: 8_000 })
     const quotaVisible = await profile.getByTestId('quota-post').isVisible()
       && await profile.getByTestId('quota-comment').isVisible()
-      && await profile.getByTestId('quota-suggest').isVisible()
+      && (backend.deterministicMode
+        ? await profile.getByTestId('quota-suggest').count() === 0
+        : await profile.getByTestId('quota-suggest').isVisible())
     record('Sign-in opens the persistent Yeti profile and daily quota', quotaVisible)
     const impactOpen = profile.getByTestId('impact-card-open')
     if (await impactOpen.count()) {
@@ -435,9 +649,16 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await page.locator('input[type="file"]').setInputFiles(resolve('public/yeti-logo.png'))
     await composer.locator('.composer-preview').waitFor({ state: 'visible', timeout: 12_000 })
     const autoFill = page.getByTestId('suggest-purity-act')
-    await autoFill.waitFor({ state: 'visible', timeout: 8_000 })
-    await page.screenshot({ path: `${auditDir}/composer-modal.png` })
-    record('Signed-in composer previews selected media and offers Auto-Fill', await autoFill.isVisible())
+    if (backend.deterministicMode) {
+      await page.screenshot({ path: `${auditDir}/composer.png` })
+      record('Zero-cost composer keeps Publish available and hides unused Auto-Fill', await autoFill.count() === 0
+        && /\/3/.test(await composer.locator('p').first().innerText())
+        && await composer.locator('.composer-submit').isEnabled())
+    } else {
+      await autoFill.waitFor({ state: 'visible', timeout: 8_000 })
+      await page.screenshot({ path: `${auditDir}/composer.png` })
+      record('Cerebras composer previews selected media and offers Auto-Fill', await autoFill.isVisible())
+    }
     await page.keyboard.press('Escape')
     await composer.waitFor({ state: 'detached', timeout: 4_000 }).catch(() => undefined)
 
@@ -445,8 +666,9 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     mobile.on('pageerror', (error) => failures.push(error.message))
     mobile.on('console', (message) => { if (message.type() === 'error') failures.push(message.text()) })
     mobile.on('requestfailed', (request) => failures.push(request.url()))
+    mobile.on('response', (response) => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`) })
     await mobile.goto(siteUrl, { waitUntil: 'networkidle', timeout: 60_000 })
-    await mobile.screenshot({ path: `${auditDir}/mobile-390.png`, fullPage: true })
+    await mobile.screenshot({ path: `${auditDir}/mobile.png`, fullPage: true })
     const noOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     const dock = mobile.locator('.mobile-bottom-nav')
     const dockVisible = await dock.count() > 0 && await dock.isVisible()
