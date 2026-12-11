@@ -25,7 +25,15 @@ export default defineConfig({
             },
             {
               name: 'sui-vendor',
-              test: /node_modules[\\/](@mysten|@tanstack)[\\/]/,
+              test: /node_modules[\\/]@mysten[\\/]sui[\\/]/,
+            },
+            {
+              name: 'wallet-vendor',
+              test: /node_modules[\\/]@mysten[\\/](dapp-kit-react|dapp-kit-core|enoki|wallet-standard|window-wallet-core|slush-wallet|webcrypto-signer|utils|bcs)[\\/]/,
+            },
+            {
+              name: 'query-vendor',
+              test: /node_modules[\\/]@tanstack[\\/]/,
             },
             {
               name: 'icons-vendor',

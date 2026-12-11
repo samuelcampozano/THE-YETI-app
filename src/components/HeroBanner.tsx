@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Plus, Snowflake, Sparkles } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import YetiMascot from './YetiMascot'
+import OnChainLedgerModal from './OnChainLedgerModal'
 
 type Props = { acts: number; verifications: number; onPost: () => void; celebrationKey?: number }
 
@@ -27,10 +28,11 @@ export default function HeroBanner({ acts, verifications, onPost, celebrationKey
       <div className="hero-copy">
         <div className="hero-eyebrow"><img src="./yeti-logo.png" alt="" width="24" height="24" style={{ width: 24, height: 24, objectFit: 'cover', borderRadius: 8 }} /><Sparkles size={14} />{t('globalPurity')}</div>
         <h1 id="hero-title" className="hero-title">{t('hero.title')}</h1>
-        <div className="hero-stats" aria-live="polite">
+        <div className="hero-stats" aria-live="polite" style={{ gap: 12, flexWrap: 'wrap' }}>
           <div className="hero-stat"><RollingNumber value={acts} /><span>{t('acts')}</span></div>
           <span className="hero-divider" />
           <div className="hero-stat"><RollingNumber value={verifications} /><span>{t('verifications')}</span></div>
+          <OnChainLedgerModal compact />
         </div>
         <button type="button" className="primary-button hero-cta" onClick={onPost}><Plus size={18} strokeWidth={3} />{t('postPurity')}</button>
       </div>

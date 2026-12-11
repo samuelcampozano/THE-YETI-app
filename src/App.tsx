@@ -4,8 +4,11 @@ import CategoryBar, { type Category } from './components/CategoryBar'
 import ComposerModal, { type PurityActDraft } from './components/ComposerModal'
 import FeedGrid from './components/FeedGrid'
 import Footer from './components/Footer'
+import GlacierMissions from './components/GlacierMissions'
 import HeroBanner from './components/HeroBanner'
+import JudgeTourOverlay from './components/JudgeTourOverlay'
 import Leaderboard from './components/Leaderboard'
+import MantaImpactMap, { getMantaLocationKey, type LocationKey } from './components/MantaImpactMap'
 import Navbar from './components/Navbar'
 import SnowParticles from './components/SnowParticles'
 import ToastStack, { type ToastItem } from './components/ToastStack'
@@ -63,7 +66,9 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [sortOrder, setSortOrder] = useState<'recent' | 'popular'>('recent')
   const [activeYeti, setActiveYeti] = useState<string | null>(null)
+  const [mapLocation, setMapLocation] = useState<LocationKey | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
+  const [judgeTourOpen, setJudgeTourOpen] = useState(() => new URLSearchParams(window.location.search).get('tour') === '1')
   const [celebrationKey, setCelebrationKey] = useState(0)
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [deepLinkActId, setDeepLinkActId] = useState(() => new URLSearchParams(window.location.search).get('act'))
@@ -132,6 +137,7 @@ export default function App() {
     return acts.filter((act) => {
       if (category !== 'all' && act.category !== category) return false
       if (activeYeti && act.author_name !== activeYeti) return false
+      if (mapLocation && getMantaLocationKey(act.location) !== mapLocation) return false
       if (!query) return true
       return [act.author_name, act.location, act.caption, act.translations?.[language], act.translations?.locations?.[language]]
         .filter((value): value is string => Boolean(value))
@@ -139,7 +145,7 @@ export default function App() {
     }).sort((left, right) => sortOrder === 'popular'
       ? right.upvotes - left.upvotes || Date.parse(right.created_at) - Date.parse(left.created_at)
       : Date.parse(right.created_at) - Date.parse(left.created_at))
-  }, [acts, category, activeYeti, searchQuery, sortOrder, language])
+  }, [acts, category, activeYeti, mapLocation, searchQuery, sortOrder, language])
   const leaders = useMemo(() => {
     const totals = new Map<string, { name: string; color: string; acts: number; upvotes: number; points: number }>()
     for (const act of acts) {
@@ -212,6 +218,18 @@ export default function App() {
     setDeepLinkActId(null)
     setActiveYeti(null)
     setCategory('all')
+    setMapLocation(null)
+  }
+
+  const handleCategoryChange = (nextCategory: Category) => {
+    setCategory(nextCategory)
+    setMapLocation(null)
+  }
+
+  const handleMapLocation = (location: LocationKey) => {
+    setCategory('all')
+    setActiveYeti(null)
+    setMapLocation(location)
   }
 
   return (
@@ -224,7 +242,9 @@ export default function App() {
         {deepLinkActId && acts.some((act) => act.id === deepLinkActId) && <div style={{ display: 'flex', justifyContent: 'center', margin: '0 0 12px' }}><button type="button" className="soft-button" onClick={clearDeepLink}>{t('share.backToFeed')}</button></div>}
         <main className="feed-layout">
           <section className="feed-main" aria-label={t('globalPurity')}>
-            <CategoryBar category={category} onChange={setCategory} />
+            <MantaImpactMap acts={acts} activeLocation={mapLocation} onSelectLocation={handleMapLocation} onClearLocation={() => setMapLocation(null)} />
+            <GlacierMissions acts={acts} activeCategory={category} onSelect={handleCategoryChange} />
+            <CategoryBar category={category} onChange={handleCategoryChange} />
             <div className="feed-discovery-controls" style={{ display: 'flex', alignItems: 'center', gap: 9, margin: '0 0 13px', flexWrap: 'wrap' }}>
               <label className="feed-search-control" style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 210px', minWidth: 0, minHeight: 40, padding: '0 12px', border: '1px solid #CDEAF7', borderRadius: 999, background: 'rgba(255,255,255,.82)', color: '#6B91A8' }}>
                 <Search size={16} aria-hidden="true" />
@@ -242,9 +262,10 @@ export default function App() {
           </section>
           <aside><Leaderboard leaders={leaders} activeYeti={activeYeti} onSelectYeti={setActiveYeti} onClearFilter={() => setActiveYeti(null)} /></aside>
         </main>
-        <Footer />
+        <Footer onStartTour={() => setJudgeTourOpen(true)} />
       </div>
       <ComposerModal open={composerOpen} authorName={profile?.handle ?? ''} onClose={() => setComposerOpen(false)} onPublish={handlePublish} />
+      <JudgeTourOverlay open={judgeTourOpen} onClose={() => setJudgeTourOpen(false)} />
       <ToastStack items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
     </div>
   )

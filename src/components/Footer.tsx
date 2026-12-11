@@ -1,8 +1,9 @@
 import { ExternalLink, ShieldCheck } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { LOGO_WALRUS_BLOB_ID, SUI_PACKAGE_ID, WALRUS_AGGREGATOR_URL } from '../lib/suiConfig'
+import OnChainLedgerModal from './OnChainLedgerModal'
 
-export default function Footer() {
+export default function Footer({ onStartTour }: { onStartTour?: () => void }) {
   const { t } = useLanguage()
   const packageReady = /^0x[a-fA-F0-9]{1,64}$/.test(SUI_PACKAGE_ID)
   const walrusUrl = LOGO_WALRUS_BLOB_ID
@@ -15,6 +16,8 @@ export default function Footer() {
       {packageReady ? <a href={`https://suiscan.xyz/testnet/package/${encodeURIComponent(SUI_PACKAGE_ID)}`} target="_blank" rel="noreferrer" style={footerLink}>{t('sui.onchainFooter.package')} · {`${SUI_PACKAGE_ID.slice(0, 7)}…${SUI_PACKAGE_ID.slice(-5)}`} <ExternalLink size={11} /></a> : <span style={footerPill}>{t('sui.onchainFooter.packagePending')}</span>}
       <a href={walrusUrl} target="_blank" rel="noreferrer" style={footerLink}>{t('sui.onchainFooter.walrus')} <ExternalLink size={11} /></a>
       <span style={footerPill}><ShieldCheck size={12} />{t('sui.onchainFooter.pq')}</span>
+      <OnChainLedgerModal />
+      {onStartTour && <button data-testid="judge-tour-start" type="button" className="soft-button" onClick={onStartTour} style={footerLink}>{t('judgeTour.start')}</button>}
     </footer>
   )
 }
