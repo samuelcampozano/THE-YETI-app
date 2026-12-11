@@ -14,6 +14,8 @@ Latest npm versions at review time:
 
 The package named `@mysten/dapp-kit` is the deprecated JSON-RPC-only package. The current React package is `@mysten/dapp-kit-react`; dApp Kit generation 2 APIs are used here. Pin package versions in the lockfile when installing.
 
+The Mysten Labs accessing-data skill states that Sui Foundation disabled JSON-RPC on Mainnet full nodes the week of July 27, 2026, and `@mysten/sui` 3.x removed JSON-RPC clients and URL helpers. New code uses gRPC or GraphQL RPC.
+
 ## Network endpoints
 
 | Network | gRPC | GraphQL |
@@ -41,7 +43,7 @@ The same live roadmap lists Slush developer-mode support in December 2026, broad
 
 Use `createDAppKit` from `@mysten/dapp-kit-react`, `DAppKitProvider` from the same package, and `SuiGrpcClient` from `@mysten/sui/grpc`. Its React UI components are exported from `@mysten/dapp-kit-react/ui`. `SuiGrpcClient` endpoints are shown above.
 
-Enoki wallet registration uses `registerEnokiWallets` and Wallet Standard, allowing optional zkLogin wallets to appear with installed wallets. Activation requires an Enoki API key plus configured OAuth client IDs and redirect URLs. Keep the current app fully usable with those variables absent. Persist zkLogin salts safely; never log OAuth JWTs, salts, or proof material.
+Enoki wallet registration uses `registerEnokiWallets` and Wallet Standard, allowing optional zkLogin wallets to appear with installed wallets. The checked `@mysten/enoki` 2.0.5 types expose Google, Facebook, Twitch, OneFC, and Playtron providers; Apple is not in that package's provider union, so this implementation does not advertise Apple sign-in. Activation requires an Enoki API key plus a supported provider's OAuth client ID and redirect URL. Keep the current app fully usable with those variables absent. Persist zkLogin salts safely; never log OAuth JWTs, salts, or proof material.
 
 ## Walrus
 
