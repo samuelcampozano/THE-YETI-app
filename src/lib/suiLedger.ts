@@ -48,10 +48,10 @@ async function loadLedger(): Promise<SuiLedgerSnapshot> {
   const [registryData, proofData, tipData] = await Promise.all([
     graphQl<{ object?: { asMoveObject?: { contents?: { json?: Record<string, unknown> } } | null } }>(objectQuery, { id: PURITY_REGISTRY_ID }),
     graphQl<{ events?: { nodes?: Array<Record<string, unknown>> } }>(
-      `query { events(first:50,filter:{type:"${PACKAGE_ID}::purity::PurityProofAnchored"}) { nodes { transaction { digest } sender { address } timestamp contents { json } } }`,
+      `query { events(first:50,filter:{type:"${PACKAGE_ID}::purity::PurityProofAnchored"}) { nodes { transaction { digest } sender { address } timestamp contents { json } } } }`,
     ),
     graphQl<{ events?: { nodes?: Array<Record<string, unknown>> } }>(
-      `query { events(first:50,filter:{type:"${PACKAGE_ID}::purity::YetiTipped"}) { nodes { transaction { digest } sender { address } timestamp contents { json } } }`,
+      `query { events(first:50,filter:{type:"${PACKAGE_ID}::purity::YetiTipped"}) { nodes { transaction { digest } sender { address } timestamp contents { json } } } }`,
     ),
   ])
 

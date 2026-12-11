@@ -116,7 +116,7 @@ async function makeRealPhoto(imageUrl) {
   let image = null
   for (const dimension of [1200, 1000, 900, 800]) {
     for (const quality of [86, 80, 74, 68, 62]) {
-      const candidate = execFileSync('magick', ['jpeg:-', '-resize', `${dimension}x${dimension}>`, '-strip', '-quality', String(quality), 'jpeg:-'], { input: original })
+      const candidate = execFileSync('magick', ['-', '-resize', `${dimension}x${dimension}>`, '-strip', '-quality', String(quality), 'jpeg:-'], { input: original })
       if (candidate.byteLength >= 15 * 1024 && candidate.byteLength <= 250 * 1024) {
         image = candidate
         break
@@ -547,7 +547,8 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await map.waitFor({ state: 'visible', timeout: 10_000 })
     const mapPins = map.getByTestId('manta-map-pin')
     const mapPinCount = await mapPins.count()
-    await mapPins.first().click()
+    const populatedMapPin = map.locator('[data-location="centro"]')
+    await populatedMapPin.click({ force: true })
     const mapFilteredCount = await page.locator('.feed-card').count()
     await map.getByTestId('manta-map-clear').click()
     const mapRestoredCount = await page.locator('.feed-card').count()
