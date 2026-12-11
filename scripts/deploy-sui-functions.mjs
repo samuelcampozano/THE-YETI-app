@@ -21,7 +21,7 @@ const accessToken = privateEnv.get('supabaseaccesstoken')
 const supabaseUrl = localEnv.get('vitesupabaseurl')
 if (!accessToken || !supabaseUrl) throw new Error('Required local Supabase settings are missing.')
 const projectRef = new URL(supabaseUrl).hostname.split('.')[0]
-const functions = ['sui-wallet-challenge', 'sui-wallet-link', 'publish-purity-act']
+const functions = ['sui-wallet-challenge', 'sui-wallet-link', 'sui-record-anchor', 'publish-purity-act']
 
 try {
   await execFileAsync('npx', [
