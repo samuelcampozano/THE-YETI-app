@@ -55,6 +55,7 @@ export default function App() {
   const { t, language } = useLanguage()
   const { user, profile, likedActIds, openAuthModal, refreshQuota, refreshLikedActIds } = useAuth()
   const [acts, setActs] = useState<PurityAct[]>([])
+  const [loadingActs, setLoadingActs] = useState(true)
   const [category, setCategory] = useState<Category>('all')
   const [activeYeti, setActiveYeti] = useState<string | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
@@ -72,11 +73,16 @@ export default function App() {
   useEffect(() => { actsRef.current = acts }, [acts])
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return
+    if (!isSupabaseConfigured) {
+      setLoadingActs(false)
+      return
+    }
     let mounted = true
     void fetchActs().then((result) => {
       if (mounted) setActs((current) => mergeActList(current, result))
-    }).catch(() => notify(t('feed.loadError')))
+    }).catch(() => notify(t('feed.loadError'))).finally(() => {
+      if (mounted) setLoadingActs(false)
+    })
 
     const channel = subscribeToPurityActs(
       (act) => {
@@ -180,7 +186,7 @@ export default function App() {
         <main className="feed-layout">
           <section className="feed-main" aria-label={t('globalPurity')}>
             <CategoryBar category={category} onChange={setCategory} />
-            <FeedGrid acts={visibleActs} upvotedIds={likedActIds} onUpvote={handleUpvote} onLiveComment={handleLiveComment} onShareToast={(message) => notify(message, 'success')} onDelete={(id) => setActs((items) => items.filter((act) => act.id !== id))} />
+            <FeedGrid loading={loadingActs} acts={visibleActs} upvotedIds={likedActIds} onUpvote={handleUpvote} onLiveComment={handleLiveComment} onShareToast={(message) => notify(message, 'success')} onDelete={(id) => setActs((items) => items.filter((act) => act.id !== id))} />
           </section>
           <aside><Leaderboard leaders={leaders} activeYeti={activeYeti} onSelectYeti={setActiveYeti} onClearFilter={() => setActiveYeti(null)} /></aside>
         </main>

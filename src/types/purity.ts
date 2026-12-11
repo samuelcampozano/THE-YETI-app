@@ -18,6 +18,7 @@ export interface PurityAct {
   wallet_address: string | null
   walrus_blob_id: string | null
   sui_tx_digest: string | null
+  proof_sha256?: string | null
   source_lang: Language
   translations: ActTranslations | null
   impact_badges?: LocaleTranslations | null

@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import confetti from 'canvas-confetti'
-import { Languages, Leaf, MapPin, MessageCircle, Snowflake, Trash2 } from 'lucide-react'
+import { Languages, Leaf, MapPin, MessageCircle, ShieldCheck, Snowflake, Trash2 } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { countPurityComments } from '../services/commentService'
 import { deletePurityAct } from '../services/purityService'
 import { useAuth } from '../contexts/AuthContext'
+import { requireSupabase } from '../lib/supabase'
 import CommentsPanel from './CommentsPanel'
 import PhotoLightbox from './PhotoLightbox'
 import ShareButton from './ShareButton'
+import ProofDetailsModal from './ProofDetailsModal'
 import './CommentsPanel.css'
 import type { Category } from './CategoryBar'
 import type { ActTranslations, Language } from '../types/purity'
@@ -28,6 +30,9 @@ export type FeedAct = {
   impact_badges?: Partial<Record<Language, string>> | null
   ai_verified?: boolean
   user_id?: string | null
+  proof_sha256?: string | null
+  walrus_blob_id?: string | null
+  sui_tx_digest?: string | null
 }
 
 type Props = {
@@ -55,10 +60,13 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [commentCount, setCommentCount] = useState(0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [proofOpen, setProofOpen] = useState(false)
   const [showOriginal, setShowOriginal] = useState(false)
   const [deleted, setDeleted] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [upvoting, setUpvoting] = useState(false)
+  const [authorSuiAddress, setAuthorSuiAddress] = useState<string | null>(null)
+  const [authorSuiNetwork, setAuthorSuiNetwork] = useState<'testnet' | 'mainnet' | undefined>(undefined)
   const resumeUpvote = useRef(false)
   const initials = act.author_name.slice(0, 1).toUpperCase()
   const hasLiked = user && !authLoading ? likedActIds.has(act.id) : isUpvoted
@@ -72,6 +80,7 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
   const displayedCaption = showOriginal ? act.caption : translatedCaption || act.caption
   const displayedLocation = showOriginal ? act.location : translatedLocation || act.location
   const impactBadge = act.impact_badges?.[language]
+  const proofAvailable = Boolean(act.ai_verified && act.proof_sha256)
 
   useEffect(() => {
     let active = true
@@ -80,6 +89,24 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
     }).catch(() => undefined)
     return () => { active = false }
   }, [act.id])
+
+  useEffect(() => {
+    let active = true
+    setAuthorSuiAddress(null)
+    setAuthorSuiNetwork(undefined)
+    if (!act.user_id) return () => { active = false }
+    void (async () => {
+      try {
+        const { data } = await requireSupabase().from('yeti_profiles').select('sui_address,sui_network').eq('id', act.user_id).maybeSingle()
+        if (!active || typeof data?.sui_address !== 'string') return
+        setAuthorSuiAddress(data.sui_address)
+        setAuthorSuiNetwork(data.sui_network === 'mainnet' ? 'mainnet' : 'testnet')
+      } catch {
+        // Wallet tipping stays hidden when a public profile lookup is unavailable.
+      }
+    })()
+    return () => { active = false }
+  }, [act.user_id])
 
   useEffect(() => {
     if (!user || !resumeUpvote.current) return
@@ -140,6 +167,7 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
         </div>
         {displayedLocation && <span className="feed-location"><MapPin size={12} />{displayedLocation}</span>}
         {impactBadge && <span className="impact-badge" data-testid="impact-badge" role="note" aria-label={`${t('impact.label')}: ${impactBadge}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, margin: '0 0 12px', padding: '6px 10px', border: '1px solid #b5eadb', borderRadius: 999, background: 'rgba(236, 253, 245, .9)', color: '#15755e', fontSize: 10, fontWeight: 800 }}><Leaf size={12} aria-hidden="true" />{impactBadge}</span>}
+        {proofAvailable && <button type="button" data-testid="proof-details-trigger" onClick={() => setProofOpen(true)} aria-label={t('sui.proofTitle')} title={t('sui.proofTitle')} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, margin: '0 0 12px 6px', padding: '6px 10px', border: '1px solid #CDEAF7', borderRadius: 999, background: 'rgba(240,249,255,.9)', color: '#087CAD', fontSize: 10, fontWeight: 800 }}><ShieldCheck size={12} aria-hidden="true" />{t('sui.proofVerified')}</button>}
         <div className="feed-actions">
           <div className="feed-action-buttons">
             <button type="button" data-testid="feed-upvote" className={`soft-button pure-button ${hasLiked ? 'selected' : ''}`} aria-pressed={Boolean(hasLiked)} onClick={handleUpvote} disabled={upvoting}>
@@ -185,6 +213,20 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
           onClose={() => setLightboxOpen(false)}
         />}
       </AnimatePresence>
+      <ProofDetailsModal
+        open={proofOpen}
+        onClose={() => setProofOpen(false)}
+        proofSha256={act.proof_sha256}
+        impactBadge={impactBadge}
+        walrusBlobId={act.walrus_blob_id}
+        suiTxDigest={act.sui_tx_digest}
+        network={authorSuiNetwork}
+        authorSuiAddress={authorSuiAddress}
+        verified={act.ai_verified === true}
+        upvotes={act.upvotes}
+        isUpvoted={Boolean(hasLiked)}
+        onUpvote={handleUpvote}
+      />
     </motion.article>
   )
 }

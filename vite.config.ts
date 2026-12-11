@@ -24,6 +24,10 @@ export default defineConfig({
               test: /node_modules[\\/](@supabase|@supabase-js)[\\/]/,
             },
             {
+              name: 'sui-vendor',
+              test: /node_modules[\\/](@mysten|@tanstack)[\\/]/,
+            },
+            {
               name: 'icons-vendor',
               test: /node_modules[\\/]lucide-react[\\/]/,
             },

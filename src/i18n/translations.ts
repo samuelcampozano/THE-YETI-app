@@ -84,6 +84,16 @@ export const translations = {
       signOut: 'Cerrar sesión', signOutError: 'No pudimos cerrar la sesión. Inténtalo otra vez.', close: 'Cerrar perfil', open: 'Abrir perfil', snowflake: 'Copo de nieve',
       avatarStyles: { snowflake: 'Copo de nieve', mountain: 'Montaña', wave: 'Ola', leaf: 'Hoja' },
     },
+    sui: {
+      title: 'Tu cartera Sui', connect: 'Conectar cartera', connectHint: 'Usa una cartera Sui que ya tengas.', walletsUnavailable: 'No encontramos carteras compatibles en este navegador.', connectFailed: 'No pudimos conectar la cartera. Inténtalo otra vez.', disconnect: 'Desconectar',
+      zkLoginHint: 'El acceso con Google podrá activarse cuando esté configurado.', link: 'Verificar y vincular', linking: 'Verificando firma…', linked: 'Cartera vinculada', unlink: 'Desvincular', unlinkFailed: 'No pudimos desvincularla. Inténtalo otra vez.',
+      copy: 'Copiar dirección', copied: 'Dirección copiada', quantumTitle: 'Firmas compatibles con alias', quantumBody: 'La red verifica cada firma y reconoce las claves autorizadas para esta dirección, incluidas las claves poscuánticas compatibles.', pqReady: 'Firma ML-DSA-65 detectada', pqPending: 'Protección poscuántica no confirmada',
+      balance: 'Saldo SUI', walletRequired: 'Conecta una cartera primero.', authRequired: 'Entra en tu cuenta Yeti para vincular una cartera.', linkFailed: 'No pudimos verificar esta firma. Comprueba la cartera e inténtalo de nuevo.', challengeFailed: 'No pudimos preparar la verificación. Inténtalo otra vez.', invalidSignature: 'La firma no coincide con esta cartera.',
+      network: 'Red', networkTestnet: 'Testnet', networkMainnet: 'Mainnet', explorer: 'Ver en el explorador', tip: 'Enviar un copo', tipAmount: 'Cantidad de SUI', proofTitle: 'Prueba verificada', proofFingerprint: 'Huella SHA-256', proofImpact: 'Impacto ecológico', walrus: 'Archivo Walrus', transaction: 'Transacción Sui', close: 'Cerrar detalles', notVerified: 'Esta publicación no tiene una prueba verificada.',
+      tipSent: 'Copo enviado', tipFailed: 'No se pudo enviar el copo. Inténtalo otra vez.', fingerprintCopied: 'Huella copiada', linkedAddress: 'Dirección vinculada',
+      unlinked: 'Cartera desvinculada', proofVerified: 'Verificado en YetiPure',
+      switchNetwork: 'Cambiar a {{network}} para enviar',
+    },
     mobileNav: { label: 'Navegación', profile: 'Perfil' },
     quota: {
       title: 'Tu ritmo de hoy', posts: 'Publicaciones', comments: 'Comentarios', suggestions: 'Sugerencias',
@@ -145,6 +155,7 @@ export const translations = {
       copied: 'Enlace copiado',
       error: 'Algo salió mal. Prueba otra vez.',
     },
+    errorBoundary: { title: 'Un pequeño tropiezo', body: 'El feed necesita un momento. Vuelve a cargar y seguimos.', retry: 'Volver a cargar' },
     common: { close: 'Cerrar', loading: 'Cargando…', retry: 'Reintentar', photo: 'Foto', anonymous: 'Yeti' },
   },
   en: {
@@ -221,6 +232,16 @@ export const translations = {
       signOut: 'Sign out', signOutError: 'Couldn’t sign out. Try again.', close: 'Close profile', open: 'Open profile', snowflake: 'Snowflake',
       avatarStyles: { snowflake: 'Snowflake', mountain: 'Mountain', wave: 'Wave', leaf: 'Leaf' },
     },
+    sui: {
+      title: 'Your Sui wallet', connect: 'Connect wallet', connectHint: 'Use a Sui wallet you already have.', walletsUnavailable: 'No compatible wallets were found in this browser.', connectFailed: 'Couldn’t connect the wallet. Try again.', disconnect: 'Disconnect',
+      zkLoginHint: 'Google sign-in can be enabled once configured.', link: 'Verify and link', linking: 'Verifying signature…', linked: 'Wallet linked', unlink: 'Unlink', unlinkFailed: 'Couldn’t unlink the wallet. Try again.',
+      copy: 'Copy address', copied: 'Address copied', quantumTitle: 'Alias-aware signatures', quantumBody: 'The network checks every signature against keys authorized for this address, including compatible post-quantum keys.', pqReady: 'ML-DSA-65 signature detected', pqPending: 'Post-quantum protection not confirmed',
+      balance: 'SUI balance', walletRequired: 'Connect a wallet first.', authRequired: 'Sign in to your Yeti account to link a wallet.', linkFailed: 'We couldn’t verify this signature. Check the wallet and try again.', challengeFailed: 'We couldn’t prepare verification. Try again.', invalidSignature: 'The signature does not match this wallet.',
+      network: 'Network', networkTestnet: 'Testnet', networkMainnet: 'Mainnet', explorer: 'View in explorer', tip: 'Send a snowflake', tipAmount: 'SUI amount', proofTitle: 'Verified proof', proofFingerprint: 'SHA-256 fingerprint', proofImpact: 'Eco impact', walrus: 'Walrus archive', transaction: 'Sui transaction', close: 'Close details', notVerified: 'This post does not have a verified proof.',
+      tipSent: 'Snowflake sent', tipFailed: 'Couldn’t send the snowflake. Try again.', fingerprintCopied: 'Fingerprint copied', linkedAddress: 'Linked address',
+      unlinked: 'Wallet unlinked', proofVerified: 'Verified by YetiPure',
+      switchNetwork: 'Switch to {{network}} to send',
+    },
     mobileNav: { label: 'Navigation', profile: 'Profile' },
     quota: {
       title: 'Your day so far', posts: 'Posts', comments: 'Comments', suggestions: 'Suggestions',
@@ -282,6 +303,7 @@ export const translations = {
       copied: 'Link copied',
       error: 'That didn’t work. Give it another try.',
     },
+    errorBoundary: { title: 'A little hiccup', body: 'The feed needs a moment. Reload and we’ll be right back.', retry: 'Reload page' },
     common: { close: 'Close', loading: 'Loading…', retry: 'Try again', photo: 'Photo', anonymous: 'Yeti' },
   },
   fr: {
@@ -358,6 +380,16 @@ export const translations = {
       signOut: 'Se déconnecter', signOutError: 'Impossible de vous déconnecter. Réessayez.', close: 'Fermer le profil', open: 'Ouvrir le profil', snowflake: 'Flocon de neige',
       avatarStyles: { snowflake: 'Flocon de neige', mountain: 'Montagne', wave: 'Vague', leaf: 'Feuille' },
     },
+    sui: {
+      title: 'Votre portefeuille Sui', connect: 'Connecter un portefeuille', connectHint: 'Utilisez un portefeuille Sui déjà installé.', walletsUnavailable: 'Aucun portefeuille compatible trouvé dans ce navigateur.', connectFailed: 'Impossible de connecter le portefeuille. Réessayez.', disconnect: 'Déconnecter',
+      zkLoginHint: 'La connexion Google pourra être activée après configuration.', link: 'Vérifier et associer', linking: 'Vérification de la signature…', linked: 'Portefeuille associé', unlink: 'Dissocier', unlinkFailed: 'Impossible de dissocier le portefeuille. Réessayez.',
+      copy: 'Copier l’adresse', copied: 'Adresse copiée', quantumTitle: 'Signatures avec vérification des alias', quantumBody: 'Le réseau vérifie chaque signature avec les clés autorisées pour cette adresse, y compris les clés post-quantiques compatibles.', pqReady: 'Signature ML-DSA-65 détectée', pqPending: 'Protection post-quantique non confirmée',
+      balance: 'Solde SUI', walletRequired: 'Connectez d’abord un portefeuille.', authRequired: 'Connectez-vous à votre compte Yeti pour associer un portefeuille.', linkFailed: 'Signature non vérifiée. Vérifiez le portefeuille puis réessayez.', challengeFailed: 'Impossible de préparer la vérification. Réessayez.', invalidSignature: 'La signature ne correspond pas à ce portefeuille.',
+      network: 'Réseau', networkTestnet: 'Testnet', networkMainnet: 'Mainnet', explorer: 'Voir dans l’explorateur', tip: 'Offrir un flocon', tipAmount: 'Montant en SUI', proofTitle: 'Preuve vérifiée', proofFingerprint: 'Empreinte SHA-256', proofImpact: 'Impact écologique', walrus: 'Archive Walrus', transaction: 'Transaction Sui', close: 'Fermer les détails', notVerified: 'Cette publication ne possède pas de preuve vérifiée.',
+      tipSent: 'Flocon envoyé', tipFailed: 'Impossible d’envoyer le flocon. Réessayez.', fingerprintCopied: 'Empreinte copiée', linkedAddress: 'Adresse associée',
+      unlinked: 'Portefeuille dissocié', proofVerified: 'Vérifié par YetiPure',
+      switchNetwork: 'Passer à {{network}} pour envoyer',
+    },
     mobileNav: { label: 'Navigation', profile: 'Profil' },
     quota: {
       title: 'Votre journée', posts: 'Publications', comments: 'Commentaires', suggestions: 'Suggestions',
@@ -419,6 +451,7 @@ export const translations = {
       copied: 'Lien copié',
       error: 'Oups, ça n’a pas marché. Réessayez.',
     },
+    errorBoundary: { title: 'Un petit contretemps', body: 'Le fil a besoin d’un instant. Rechargez la page et on reprend.', retry: 'Recharger la page' },
     common: { close: 'Fermer', loading: 'Chargement…', retry: 'Réessayer', photo: 'Photo', anonymous: 'Yéti' },
   },
   pt: {
@@ -495,6 +528,16 @@ export const translations = {
       signOut: 'Sair da conta', signOutError: 'Não foi possível sair. Tente de novo.', close: 'Fechar perfil', open: 'Abrir perfil', snowflake: 'Floco de neve',
       avatarStyles: { snowflake: 'Floco de neve', mountain: 'Montanha', wave: 'Onda', leaf: 'Folha' },
     },
+    sui: {
+      title: 'Sua carteira Sui', connect: 'Conectar carteira', connectHint: 'Use uma carteira Sui que você já tem.', walletsUnavailable: 'Nenhuma carteira compatível foi encontrada neste navegador.', connectFailed: 'Não foi possível conectar a carteira. Tente de novo.', disconnect: 'Desconectar',
+      zkLoginHint: 'O acesso com Google poderá ser ativado quando estiver configurado.', link: 'Verificar e vincular', linking: 'Verificando assinatura…', linked: 'Carteira vinculada', unlink: 'Desvincular', unlinkFailed: 'Não foi possível desvincular a carteira. Tente de novo.',
+      copy: 'Copiar endereço', copied: 'Endereço copiado', quantumTitle: 'Assinaturas compatíveis com aliases', quantumBody: 'A rede verifica cada assinatura com as chaves autorizadas para este endereço, incluindo chaves pós-quânticas compatíveis.', pqReady: 'Assinatura ML-DSA-65 detectada', pqPending: 'Proteção pós-quântica não confirmada',
+      balance: 'Saldo SUI', walletRequired: 'Conecte uma carteira primeiro.', authRequired: 'Entre na sua conta Yeti para vincular uma carteira.', linkFailed: 'Não foi possível verificar esta assinatura. Confira a carteira e tente novamente.', challengeFailed: 'Não foi possível preparar a verificação. Tente de novo.', invalidSignature: 'A assinatura não corresponde a esta carteira.',
+      network: 'Rede', networkTestnet: 'Testnet', networkMainnet: 'Mainnet', explorer: 'Ver no explorador', tip: 'Enviar um floco', tipAmount: 'Valor em SUI', proofTitle: 'Comprovante verificado', proofFingerprint: 'Impressão SHA-256', proofImpact: 'Impacto ecológico', walrus: 'Arquivo Walrus', transaction: 'Transação Sui', close: 'Fechar detalhes', notVerified: 'Esta publicação não tem um comprovante verificado.',
+      tipSent: 'Floco enviado', tipFailed: 'Não foi possível enviar o floco. Tente de novo.', fingerprintCopied: 'Impressão copiada', linkedAddress: 'Endereço vinculado',
+      unlinked: 'Carteira desvinculada', proofVerified: 'Verificado pelo YetiPure',
+      switchNetwork: 'Mudar para {{network}} para enviar',
+    },
     mobileNav: { label: 'Navegação', profile: 'Perfil' },
     quota: {
       title: 'Seu dia até agora', posts: 'Publicações', comments: 'Comentários', suggestions: 'Sugestões',
@@ -556,6 +599,7 @@ export const translations = {
       copied: 'Link copiado',
       error: 'Algo deu errado. Tente mais uma vez.',
     },
+    errorBoundary: { title: 'Um pequeno imprevisto', body: 'O feed precisa de um instante. Recarregue a página e já voltamos.', retry: 'Recarregar página' },
     common: { close: 'Fechar', loading: 'Carregando…', retry: 'Tentar de novo', photo: 'Foto', anonymous: 'Yeti' },
   },
 } as const

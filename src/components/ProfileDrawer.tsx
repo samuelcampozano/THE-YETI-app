@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Check, LogOut, Snowflake, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../i18n/LanguageContext'
+import SuiWalletSection from './SuiWalletSection'
 
 type Props = { open: boolean; onClose: () => void }
 const colors = ['#0EA5E9', '#38BDF8', '#14B8A6', '#10B981', '#8B7CF6', '#F59E0B', '#F472B6']
@@ -117,6 +118,8 @@ export default function ProfileDrawer({ open, onClose }: Props) {
               {notice && <p role="status" style={{ margin: '0 0 12px', color: failed ? '#B54758' : '#16805F', fontSize: 12 }}>{notice}</p>}
               <button type="submit" disabled={busy} style={primaryButtonStyle}>{busy ? t('common.loading') : <><Check size={16} />{t('profile.save')}</>}</button>
             </form>
+
+            <SuiWalletSection />
 
             <section aria-labelledby="quota-title" style={{ marginTop: 22, padding: 16, border: '1px solid #CDEAF7', borderRadius: 20, background: 'linear-gradient(145deg,#F0F9FF,#F8FDFF)' }}>
               <h3 id="quota-title" style={{ margin: '0 0 12px', color: '#0C2D48', font: '600 17px Fredoka, sans-serif' }}>{t('quota.title')}</h3>
