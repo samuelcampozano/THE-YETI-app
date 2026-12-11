@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, Check, Droplets, HeartHandshake, ImagePlus, MapPin, Pencil, Recycle, Sparkles, Waves, X } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { preparePurityMedia } from '../lib/imageCompress'
-import { PurityServiceError, suggestPurityAct } from '../services/purityService'
+import { fetchAiCapabilities, PurityServiceError, suggestPurityAct } from '../services/purityService'
 import { purityCategories, type PurityCategory } from '../types/purity'
 import { useAuth } from '../contexts/AuthContext'
 import YetiMascot from './YetiMascot'
@@ -51,6 +51,7 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
   const [preparing, setPreparing] = useState(false)
   const [publishStage, setPublishStage] = useState<'checking' | 'publishing'>('checking')
   const [suggesting, setSuggesting] = useState(false)
+  const [aiEnabled, setAiEnabled] = useState(false)
   const [suggestionNotice, setSuggestionNotice] = useState('')
   const [error, setError] = useState('')
   const [published, setPublished] = useState(false)
@@ -67,6 +68,18 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open, busy, onClose])
+
+  useEffect(() => {
+    let active = true
+    if (!open) {
+      setAiEnabled(false)
+      return () => { active = false }
+    }
+    void fetchAiCapabilities(true).then((capabilities) => {
+      if (active) setAiEnabled(capabilities.aiEnabled)
+    })
+    return () => { active = false }
+  }, [open])
 
   useEffect(() => () => {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
@@ -292,7 +305,7 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
               </div>
 
               {user && quota && <p style={{ margin: '7px 0 0', color: '#64839A', fontSize: 11 }}>
-                {t('composer.quotaPosts', { remaining: quota.remaining.post, limit: quota.limits.post })} · {t('composer.quotaSuggestions', { remaining: quota.remaining.suggest, limit: quota.limits.suggest })}
+                {t('composer.quotaPosts', { remaining: quota.remaining.post, limit: quota.limits.post })}{aiEnabled && <> · {t('composer.quotaSuggestions', { remaining: quota.remaining.suggest, limit: quota.limits.suggest })}</>}
               </p>}
               {suggestionNotice && <p className="composer-suggestion-notice" role="status" style={{ margin: '8px 0 0', color: '#53758a', fontSize: 12 }}>{suggestionNotice}</p>}
               {preparing && <p role="status" style={{ margin: '8px 0 0', color: '#53758a', fontSize: 12 }}>{t('composer.progressCompress')}</p>}
@@ -309,7 +322,7 @@ export default function ComposerModal({ open, authorName, onClose, onPublish }: 
               <div className="composer-field">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <label htmlFor="composer-caption">{t('composer.captionLabel')}</label>
-                  {photo && <button className="soft-button composer-suggest" data-testid="suggest-purity-act" type="button" onClick={() => void suggestCaption()} disabled={busy || preparing || suggesting || quota?.remaining.suggest === 0} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderColor: '#a7def4', color: '#087cad', fontWeight: 800, fontSize: 11 }}>
+                  {photo && aiEnabled && <button className="soft-button composer-suggest" data-testid="suggest-purity-act" type="button" onClick={() => void suggestCaption()} disabled={busy || preparing || suggesting || quota?.remaining.suggest === 0} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderColor: '#a7def4', color: '#087cad', fontWeight: 800, fontSize: 11 }}>
                     <Sparkles size={13} className={suggesting ? 'spin-soft' : ''} />{suggesting ? t('composer.suggesting') : t('composer.suggest')}
                   </button>}
                 </div>

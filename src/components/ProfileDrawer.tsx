@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Check, LogOut, Snowflake, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../i18n/LanguageContext'
+import { fetchAiCapabilities } from '../services/purityService'
 import SuiWalletSection from './SuiWalletSection'
 
 type Props = { open: boolean; onClose: () => void }
@@ -18,6 +19,7 @@ export default function ProfileDrawer({ open, onClose }: Props) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [failed, setFailed] = useState(false)
+  const [aiEnabled, setAiEnabled] = useState(false)
 
   useEffect(() => {
     setHandle(profile?.handle ?? '')
@@ -31,6 +33,18 @@ export default function ProfileDrawer({ open, onClose }: Props) {
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [busy, onClose, open])
+
+  useEffect(() => {
+    let active = true
+    if (!open) {
+      setAiEnabled(false)
+      return () => { active = false }
+    }
+    void fetchAiCapabilities(true).then((capabilities) => {
+      if (active) setAiEnabled(capabilities.aiEnabled)
+    })
+    return () => { active = false }
+  }, [open])
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -73,7 +87,7 @@ export default function ProfileDrawer({ open, onClose }: Props) {
   const quotaRows = quota ? [
     { id: 'quota-post', label: t('quota.posts'), left: quota.remaining.post, limit: quota.limits.post },
     { id: 'quota-comment', label: t('quota.comments'), left: quota.remaining.comment, limit: quota.limits.comment },
-    { id: 'quota-suggest', label: t('quota.suggestions'), left: quota.remaining.suggest, limit: quota.limits.suggest },
+    ...(aiEnabled ? [{ id: 'quota-suggest', label: t('quota.suggestions'), left: quota.remaining.suggest, limit: quota.limits.suggest }] : []),
   ] : []
 
   return (

@@ -21,6 +21,11 @@ export type PurityActSuggestion = {
 }
 
 export type PurityUpvoteResult = { liked: boolean; upvotes: number }
+export type AiCapabilities = { aiEnabled: boolean; mode: 'cerebras' | 'deterministic' }
+
+const capabilityCacheMs = 30_000
+let capabilityCache: { value: AiCapabilities; expiresAt: number } | null = null
+let capabilityRequest: Promise<AiCapabilities> | null = null
 
 export type PurityServiceErrorCode = 'rejected' | 'rate_limited' | 'unavailable'
 
@@ -42,6 +47,41 @@ export class PurityServiceError extends Error {
 
 function isLanguage(value: unknown): value is Language {
   return value === 'es' || value === 'en' || value === 'fr' || value === 'pt'
+}
+
+export async function fetchAiCapabilities(refresh = false): Promise<AiCapabilities> {
+  if (!refresh && capabilityCache && capabilityCache.expiresAt > Date.now()) return capabilityCache.value
+  if (capabilityRequest) return capabilityRequest
+
+  const request = async (): Promise<AiCapabilities> => {
+    const url = import.meta.env.VITE_SUPABASE_URL?.trim()
+    const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY)?.trim()
+    if (!url || !key) return { aiEnabled: false, mode: 'deterministic' }
+    try {
+      const response = await fetch(`${url.replace(/\/$/, '')}/functions/v1/suggest-purity-act`, {
+        method: 'GET',
+        headers: { apikey: key, Accept: 'application/json' },
+        signal: AbortSignal.timeout(4_000),
+      })
+      if (!response.ok) return { aiEnabled: false, mode: 'deterministic' }
+      const payload: unknown = await response.json()
+      if (!payload || typeof payload !== 'object') return { aiEnabled: false, mode: 'deterministic' }
+      const result = payload as { aiEnabled?: unknown; mode?: unknown }
+      const aiEnabled = result.aiEnabled === true && result.mode === 'cerebras'
+      return { aiEnabled, mode: aiEnabled ? 'cerebras' : 'deterministic' }
+    } catch {
+      return { aiEnabled: false, mode: 'deterministic' }
+    }
+  }
+
+  capabilityRequest = request()
+  try {
+    const value = await capabilityRequest
+    capabilityCache = { value, expiresAt: Date.now() + capabilityCacheMs }
+    return value
+  } finally {
+    capabilityRequest = null
+  }
 }
 
 async function parseFunctionError(error: unknown): Promise<PurityServiceError> {
