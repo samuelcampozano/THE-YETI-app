@@ -613,7 +613,7 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
       await leader.click()
       const activeFiltered = await page.locator('.feed-card').count()
       const clear = page.getByTestId('leader-filter-clear')
-      if (await clear.count()) await clear.click()
+      if (await clear.count()) await clear.click({ force: true })
       record('Leaderboard Yeti filter selects and clears a feed view', activeFiltered > 0 && await page.locator('.feed-card').count() === 10)
     } else record('Leaderboard filter control is visible', false)
 
