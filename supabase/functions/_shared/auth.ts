@@ -139,6 +139,7 @@ async function hashClientIp(request: Request): Promise<string> {
 
 export async function enforceAiQuota(request: Request, userId: string, actionType: AiAction): Promise<QuotaResult> {
   const language = requestLanguage(request)
+  const zeroCost = !Deno.env.get('CEREBRAS_API_KEY')?.trim()
   let config: ReturnType<typeof readSupabaseConfig>
   let ipHash: string
   try {
@@ -150,14 +151,14 @@ export async function enforceAiQuota(request: Request, userId: string, actionTyp
 
   let response: Response
   try {
-    response = await fetch(`${config.url}/rest/v1/rpc/consume_ai_quota`, {
+    response = await fetch(`${config.url}/rest/v1/rpc/consume_ai_quota_v2`, {
       method: 'POST',
       headers: {
         apikey: config.serviceKey,
         Authorization: `Bearer ${config.serviceKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ p_user_id: userId, p_ip_hash: ipHash, p_action_type: actionType }),
+      body: JSON.stringify({ p_user_id: userId, p_ip_hash: ipHash, p_action_type: actionType, p_zero_cost: zeroCost }),
       signal: AbortSignal.timeout(5_000),
     })
   } catch {

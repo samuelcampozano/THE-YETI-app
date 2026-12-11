@@ -1,6 +1,7 @@
 import { callCommentModel, errorResponse, hasAllLocales, isCerebrasConfigured, isLanguage, messageForLanguage, readSupabaseConfig, safeLanguage, usageResponse, validUuid } from '../_shared/cerebras.ts'
 import { authServiceError, enforceAiQuota, estimateCerebrasCost, quotaResponseData, recordAiUsageTokens, requireAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
+import { buildFallbackTranslations, validateTextSafety } from '../_shared/fallbackGuard.ts'
 
 const locales = ['es', 'en', 'fr', 'pt'] as const
 const commentSchema = {
@@ -47,6 +48,10 @@ Deno.serve(async (request) => {
   if (!auth.ok) return auth.response
   if (request.method !== 'POST') return jsonResponse(request, { error: 'method_not_allowed' }, 405)
 
+  const quotaResult = await enforceAiQuota(request, auth.yeti.user.id, 'comment')
+  if (!quotaResult.ok) return quotaResult.response
+  const quota = quotaResult.quota
+
   let input: Record<string, unknown>
   try {
     const parsed = await request.json()
@@ -58,17 +63,52 @@ Deno.serve(async (request) => {
   if (!isLanguage(input.sourceLang)) return jsonResponse(request, { error: 'invalid_language' }, 400)
   if (!validUuid(input.actId)) return jsonResponse(request, { error: 'invalid_post' }, 400)
   if (body.length < 2 || body.length > 280) return jsonResponse(request, { error: 'invalid_comment' }, 400)
-  if (!isCerebrasConfigured()) return errorResponse(request, language, 503)
+
+  const hasCerebras = isCerebrasConfigured()
 
   let config: ReturnType<typeof readSupabaseConfig>
   try { config = readSupabaseConfig() } catch { return errorResponse(request, language) }
+
+  if (!hasCerebras) {
+    const safety = validateTextSafety(body, language, 'comment')
+    if (!safety.approved) return jsonResponse(request, { error: 'rejected', message: safety.reason }, 422)
+
+    let context: { caption: string; location: string | null } | null
+    try { context = await readActContext(config.url, config.serviceKey, input.actId) } catch { return errorResponse(request, language) }
+    if (!context) return jsonResponse(request, { error: 'post_not_found', message: messageForLanguage(language, 'service') }, 404)
+
+    const translations = buildFallbackTranslations(body, language)
+    const recorded = await recordAiUsageTokens(quota.ledger_id, 'deterministic-guard', 0, 0, 0)
+    if (!recorded) return authServiceError(request, language)
+    const response = await fetch(`${config.url}/rest/v1/purity_comments`, {
+      method: 'POST',
+      headers: {
+        apikey: config.serviceKey,
+        Authorization: `Bearer ${config.serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify({
+        act_id: input.actId,
+        user_id: auth.yeti.user.id,
+        author_name: auth.yeti.profile.handle,
+        author_color: auth.yeti.profile.avatar_color,
+        body,
+        source_lang: language,
+        translations,
+      }),
+      signal: AbortSignal.timeout(8_000),
+    }).catch(() => null)
+    if (!response?.ok) return errorResponse(request, language, 502)
+    const rows = await response.json().catch(() => []) as Array<Record<string, unknown>>
+    const comment = rows[0]
+    if (!comment) return errorResponse(request, language, 502)
+    return jsonResponse(request, { comment, mode: 'deterministic', remainingQuota: quotaResponseData(quota) }, 201)
+  }
+
   let context: { caption: string; location: string | null } | null
   try { context = await readActContext(config.url, config.serviceKey, input.actId) } catch { return errorResponse(request, language) }
   if (!context) return jsonResponse(request, { error: 'post_not_found', message: messageForLanguage(language, 'service') }, 404)
-
-  const quotaResult = await enforceAiQuota(request, auth.yeti.user.id, 'comment')
-  if (!quotaResult.ok) return quotaResult.response
-  const quota = quotaResult.quota
 
   const startedAt = performance.now()
   let result

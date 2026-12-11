@@ -21,9 +21,14 @@ function languageName(language: string) {
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return preflightResponse(request)
+  if (request.method === 'GET') {
+    const aiEnabled = isCerebrasConfigured()
+    return jsonResponse(request, { aiEnabled, mode: aiEnabled ? 'cerebras' : 'deterministic' }, 200)
+  }
   const auth = await requireAuthenticatedUser(request)
   if (!auth.ok) return auth.response
   if (request.method !== 'POST') return jsonResponse(request, { error: 'method_not_allowed' }, 405)
+  if (!isCerebrasConfigured()) return jsonResponse(request, { available: false, mode: 'deterministic' }, 200)
 
   let input: Record<string, unknown>
   try {
@@ -37,8 +42,6 @@ Deno.serve(async (request) => {
   if (!thumbnail || thumbnail.bytes.length > 45 * 1024) {
     return jsonResponse(request, { error: 'invalid_image', message: 'Choose a clear photo under 45 KB.' }, 400)
   }
-  if (!isCerebrasConfigured()) return errorResponse(request, language, 503)
-
   const quotaResult = await enforceAiQuota(request, auth.yeti.user.id, 'suggest')
   if (!quotaResult.ok) return quotaResult.response
   const quota = quotaResult.quota
