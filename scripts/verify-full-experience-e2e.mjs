@@ -451,8 +451,8 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
   } finally {
     await anon.auth.signOut().catch(() => {})
     if (likeAdded) await admin.rpc('toggle_purity_upvote', { p_act_id: acts[0].id }).catch(() => {})
+    const temporaryUserIds = [testUserId, testPostUserId].filter(Boolean)
     if (testUserId) {
-      const temporaryUserIds = [testUserId, testPostUserId].filter(Boolean)
       const { data: ownedActs } = await admin.from('purity_acts').select('image_url').in('user_id', temporaryUserIds)
       for (const row of ownedActs ?? []) {
         try {
