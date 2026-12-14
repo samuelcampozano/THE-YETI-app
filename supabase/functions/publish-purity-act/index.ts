@@ -151,7 +151,7 @@ async function publishDeterministicAct(input: {
     const rows = await insertResponse.json() as Array<Record<string, unknown>>
     const act = rows[0]
     if (!act) throw new Error('Act insert returned no row.')
-    scheduleWalrusArchive(config, { actId, proofSha256, category, impactBadges, translations })
+    scheduleWalrusArchive(config, { actId, proofSha256, category, impactBadges, translations, authorName, location, imageUrl, createdAt })
     return jsonResponse(request, { act, mode: 'deterministic', remainingQuota: quotaResponseData(quota) }, 201)
   } catch {
     await removePhoto(config.url, config.serviceKey, storagePath)
@@ -167,6 +167,10 @@ function scheduleWalrusArchive(
     category: string
     impactBadges: Record<string, string>
     translations: Record<string, unknown>
+    authorName: string
+    location: string | null
+    imageUrl: string
+    createdAt: string
   },
 ) {
   const task = archivePurityProof({
@@ -175,6 +179,10 @@ function scheduleWalrusArchive(
     category: proof.category,
     impact_badges: proof.impactBadges,
     translations: proof.translations,
+    author_name: proof.authorName,
+    location: proof.location,
+    image_url: proof.imageUrl,
+    created_at: proof.createdAt,
   }).then(async (blobId) => {
     if (!blobId) return
     await fetch(`${config.url}/rest/v1/purity_acts?id=eq.${encodeURIComponent(proof.actId)}`, {
@@ -376,6 +384,10 @@ Deno.serve(async (request) => {
       category: decision.resolved_category,
       impactBadges,
       translations,
+      authorName: auth.yeti.profile.handle,
+      location: location || null,
+      imageUrl,
+      createdAt,
     })
     return usageResponse(request, { act, remainingQuota: quotaResponseData(quota), latencyMs: Math.round(performance.now() - startedAt) }, 201, result.usage)
   } catch {
