@@ -69,7 +69,7 @@ export async function verifyActProofLive(act: PurityAct): Promise<ProofVerificat
           signal: AbortSignal.timeout(15_000),
         }),
         graph.query<Record<string, unknown>>({
-          query: `query { events(first:100,filter:{type:"${PACKAGE_ID}::purity::PurityProofAnchored"}) { nodes { transaction { digest } contents { json } } } }`,
+          query: `query { events(first:50,filter:{type:"${PACKAGE_ID}::purity::PurityProofAnchored"}) { nodes { transaction { digest } contents { json } } } }`,
           signal: AbortSignal.timeout(15_000),
         }),
       ])

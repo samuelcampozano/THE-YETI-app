@@ -338,11 +338,11 @@ export default function ProofDetailsModal({
               <button type="button" data-testid="proof-verify-button" onClick={() => void verifyProof()} disabled={proofCheckBusy || !activeWalrusBlobId || !suiTxDigest} style={{ ...tipButton, width: '100%', opacity: proofCheckBusy ? .7 : 1 }}>
                 {proofCheckBusy ? <LoaderCircle size={14} className="spin-soft" /> : <ShieldCheck size={14} />}{proofCheckBusy ? t('sui.proofVerifier.checking') : t('sui.proofVerifier.action')}
               </button>
-              {proofResult && <div role="status" data-testid="proof-verify-receipt" style={{ display: 'grid', gap: 6, padding: 10, border: `1px solid ${proofResult.status === 'verified' ? '#A8E4CA' : '#D7EDF7'}`, borderRadius: 12, background: proofResult.status === 'verified' ? '#F0FDF7' : '#F8FDFF' }}>
+              {proofResult && <div role="status" data-testid="proof-verify-receipt" data-status={proofResult.status} style={{ display: 'grid', gap: 6, padding: 10, border: `1px solid ${proofResult.status === 'verified' ? '#A8E4CA' : '#D7EDF7'}`, borderRadius: 12, background: proofResult.status === 'verified' ? '#F0FDF7' : '#F8FDFF' }}>
                 <strong style={{ color: proofResult.status === 'verified' ? '#15755E' : '#476B8A', fontSize: 11 }}>{t(`sui.proofVerifier.status.${proofResult.status}`)} · {proofResult.latencyMs} ms</strong>
                 {(['walrus', 'sui', 'metadata'] as const).map((id) => {
                   const check = proofResult.checks.find((item) => item.id === id)
-                  return <span key={id} data-testid={`proof-check-${id}`} style={{ display: 'flex', alignItems: 'center', gap: 6, color: check?.passed ? '#15755E' : '#7893A5', fontSize: 10 }}>
+                  return <span key={id} data-testid={`proof-check-${id}`} data-passed={Boolean(check?.passed)} style={{ display: 'flex', alignItems: 'center', gap: 6, color: check?.passed ? '#15755E' : '#7893A5', fontSize: 10 }}>
                     {check?.passed ? <Check size={13} /> : <X size={13} />}{t(`sui.proofVerifier.checks.${id}`)}: {t(`sui.proofVerifier.result.${check?.passed ? 'pass' : 'fail'}`)}
                   </span>
                 })}
