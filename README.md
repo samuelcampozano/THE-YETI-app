@@ -2,7 +2,7 @@
 
 [![Live site](https://img.shields.io/badge/Visit-YetiPure-0EA5E9?style=flat-square)](https://samuelcampozano.github.io/THE-YETI-app/)
 [![Sui Testnet](https://img.shields.io/badge/Sui_Testnet-10%2F10_anchors-6B8E23?style=flat-square)](docs/CLAY_HACKATHON_SUBMISSION.md#proof-of-purity-anchors)
-[![Languages](https://img.shields.io/badge/Languages-ES%20%7C%20EN%20%7C%20FR%20%7C%20PT-38BDF8?style=flat-square)](https://samuelcampozano.github.io/THE-YETI-app/)
+[![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20ES%20%7C%20FR%20%7C%20PT%20%7C%20DE%20%7C%20JA%20%7C%20KO%20%7C%20ZH-38BDF8?style=flat-square)](https://samuelcampozano.github.io/THE-YETI-app/)
 
 A real-time community feed for small acts that keep water, streets, and coastlines pure. Share a photo, leave a little good behind, and cheer on the Yetis doing the same. Take the [60-second guided tour](https://samuelcampozano.github.io/THE-YETI-app/?tour=1).
 
@@ -38,7 +38,7 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. The
 - **Manta coast map:** A lightweight SVG maps live acts to local neighborhoods without map tiles or third-party tracking.
 - **PWA and presence:** A scoped service worker keeps the app shell available offline while fetching live content from the network; Realtime Presence shows connected visitors without storing presence rows.
 - **Move:** `move/yetipure/` contains the YetiBadge, proof anchor, and tip package. The published Testnet package and registry identifiers are listed in [`docs/CLAY_HACKATHON_SUBMISSION.md`](docs/CLAY_HACKATHON_SUBMISSION.md).
-- **Language:** The consumer UI supports Spanish, English, French, and Portuguese.
+- **Language:** The consumer UI supports eight global languages: English (EN), Spanish (ES), French (FR), Portuguese (PT), German (DE), Japanese (JA), Korean (KO), and Simplified Chinese (ZH).
 
 The Sui wallet and proof architecture, including verified API references and the post-quantum alias model, is described in [`docs/SUI_POST_QUANTUM_ARCHITECTURE.md`](docs/SUI_POST_QUANTUM_ARCHITECTURE.md) and [`docs/SUI_2026_DEV_NOTES.md`](docs/SUI_2026_DEV_NOTES.md).
 

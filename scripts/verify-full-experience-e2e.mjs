@@ -12,7 +12,7 @@ const projectHandles = [
   'SolCostero#21', 'MareaClara#64', 'BrisaAzul#108', 'YetiPacifico#93',
   'EcoEsteros#45', 'HieloVerde#17',
 ]
-const locales = ['es', 'en', 'fr', 'pt']
+const locales = ['en', 'es', 'fr', 'pt', 'de', 'ja', 'ko', 'zh']
 const checks = []
 const auditDir = '/tmp/yetipure-phase5-audit'
 
@@ -161,7 +161,7 @@ async function checkStaticHygiene() {
   record('Application has no deprecated Sui JSON-RPC calls', contents.every((text) => !deprecated.test(text)))
 
   const translationText = await readFile('src/i18n/translations.ts', 'utf8')
-  const localeKeys = Object.fromEntries(['es', 'en', 'fr', 'pt'].map((locale) => {
+  const localeKeys = Object.fromEntries(locales.map((locale) => {
     const start = translationText.search(new RegExp(`\\b${locale}\\s*:\\s*\\{`))
     if (start < 0) return [locale, []]
     const open = translationText.indexOf('{', start)
@@ -188,9 +188,9 @@ async function checkStaticHygiene() {
     const keys = [...codeOnly.matchAll(/\b([A-Za-z_$][\w$]*)\s*:/g)].map((match) => match[1]).sort()
     return [locale, keys]
   }))
-  const localeNames = ['es', 'en', 'fr', 'pt']
+  const localeNames = locales
   const referenceKeys = JSON.stringify(localeKeys.en)
-  record('All four translation locales have matching keys', localeNames.every((locale) => localeKeys[locale]?.length > 0 && JSON.stringify(localeKeys[locale]) === referenceKeys))
+  record('All eight translation locales have matching keys', localeNames.every((locale) => localeKeys[locale]?.length > 0 && JSON.stringify(localeKeys[locale]) === referenceKeys))
 }
 
 async function auditBackend({ url, publishableKey, serviceKey, managementToken, privateEnv, localEnv }) {
@@ -224,7 +224,8 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
     anon.from('purity_comments').select('id', { count: 'exact', head: true }),
   ])
   record('All ten Manta posts and 23 comments remain intact', acts?.length === 10 && totalActs === 10 && totalComments === 23 && comments?.length === 23, `${acts?.length ?? 0} posts; ${comments?.length ?? 0} comments`)
-  record('All ten Manta posts have proof hashes and four-language content', acts?.length === 10 && acts.every((act) => /^[a-f0-9]{64}$/i.test(act.proof_sha256 ?? '') && ['es', 'en', 'fr', 'pt'].every((locale) => act.translations?.[locale] && act.impact_badges?.[locale])))
+  record('All ten Manta posts have proof hashes and eight-language content', acts?.length === 10 && acts.every((act) => /^[a-f0-9]{64}$/i.test(act.proof_sha256 ?? '') && locales.every((locale) => act.translations?.[locale] && act.impact_badges?.[locale])))
+  record('All seeded comments have eight language keys', Array.isArray(comments) && comments.length === 23 && comments.every((comment) => locales.every((locale) => Boolean(comment.translations?.[locale]))))
 
   const aggregator = localEnv.get('walrusaggregatorurl') || 'https://aggregator.walrus-testnet.walrus.space'
   const blobResults = await Promise.all((acts ?? []).map(async (act) => {
@@ -449,10 +450,10 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
       const commentRow = testCommentId
         ? await admin.from('purity_comments').select('id,user_id,translations,source_lang').eq('id', testCommentId).maybeSingle()
         : { data: null }
-      record('Authenticated deterministic comment publishes with four locale keys', validComment.status === 201
+      record('Authenticated deterministic comment publishes with eight locale keys', validComment.status === 201
         && validCommentBody?.mode === 'deterministic'
         && commentRow.data?.user_id === testUserId
-        && ['es', 'en', 'fr', 'pt'].every((locale) => Boolean(commentRow.data.translations?.[locale])))
+        && locales.every((locale) => Boolean(commentRow.data.translations?.[locale])))
       const commentUsage = await admin.from('ai_usage_ledger')
         .select('model,prompt_tokens,completion_tokens,estimated_cost_usd')
         .eq('user_id', testUserId).eq('action_type', 'comment').order('created_at', { ascending: false }).limit(1).maybeSingle()
@@ -494,7 +495,7 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
         && /^[a-f0-9]{64}$/i.test(postRow.data?.proof_sha256 ?? '')
         && storageStatus === 200,
       `HTTP ${validPost.status}; row=${Boolean(postRow.data)}; photo=${storageStatus}`)
-      record('Deterministic post has four locale translations and impact badges', ['es', 'en', 'fr', 'pt'].every((locale) => Boolean(postRow.data?.translations?.[locale] && postRow.data?.impact_badges?.[locale]))
+      record('Deterministic post has eight locale translations and impact badges', locales.every((locale) => Boolean(postRow.data?.translations?.[locale] && postRow.data?.impact_badges?.[locale]))
         && postRow.data?.ai_verified === false,
       `translations=${Boolean(postRow.data?.translations?.es && postRow.data?.translations?.en && postRow.data?.translations?.fr && postRow.data?.translations?.pt)}; badges=${Boolean(postRow.data?.impact_badges?.es && postRow.data?.impact_badges?.en && postRow.data?.impact_badges?.fr && postRow.data?.impact_badges?.pt)}`)
 
@@ -664,12 +665,13 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     const firstCard = page.locator('.feed-card').first()
     const localizedViews = []
     for (const locale of locales) {
-      await page.getByRole('button', { name: locale.toUpperCase(), exact: true }).first().click()
+      await page.getByTestId('language-picker-trigger').click()
+      await page.getByTestId(`language-option-${locale}`).click()
       await page.waitForTimeout(180)
       localizedViews.push((await firstCard.locator('.feed-caption').innerText()) + (await firstCard.locator('[data-testid="impact-badge"]').first().innerText()))
     }
-    const localeChanges = new Set(localizedViews).size === 4
-    record('ES, EN, FR, and PT change visible act content and impact copy', localeChanges)
+    const localeChanges = new Set(localizedViews).size === 8
+    record('EN, ES, FR, PT, DE, JA, KO, and ZH change visible act content and impact copy', localeChanges)
 
     const commentsToggle = firstCard.locator('.comments-toggle')
     await commentsToggle.click()
@@ -679,11 +681,12 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     record('Seeded comments open and render on a feed card', Boolean(visibleCommentText))
     const commentLocales = []
     for (const locale of locales) {
-      await page.getByRole('button', { name: locale.toUpperCase(), exact: true }).first().click()
+      await page.getByTestId('language-picker-trigger').click()
+      await page.getByTestId(`language-option-${locale}`).click()
       await page.waitForTimeout(180)
       commentLocales.push(await page.locator('.comment-item').first().innerText().catch(() => ''))
     }
-    record('Existing comment content changes with the selected language', new Set(commentLocales).size === 4)
+    record('Existing comment content changes across all eight languages', new Set(commentLocales).size === 8)
     await commentsToggle.click()
 
     const categories = page.locator('.category-bar button')
