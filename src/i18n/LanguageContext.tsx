@@ -12,7 +12,7 @@ type LanguageContextValue = {
 const LanguageContext = createContext<LanguageContextValue | null>(null)
 
 function detectLanguage(): Language {
-  if (typeof window === 'undefined') return 'en'
+  if (typeof window === 'undefined') return 'es'
   try {
     const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
     if (saved && languages.includes(saved as Language)) return saved as Language
@@ -22,7 +22,7 @@ function detectLanguage(): Language {
 
   const browserLanguage = window.navigator.language.toLowerCase().split('-')[0]
   if (languages.includes(browserLanguage as Language)) return browserLanguage as Language
-  return 'en'
+  return 'es'
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {

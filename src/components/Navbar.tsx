@@ -6,11 +6,12 @@ import { useLivePresence } from '../hooks/useLivePresence'
 import AuthModal from './AuthModal'
 import ProfileDrawer from './ProfileDrawer'
 import MobileBottomNav from './MobileBottomNav'
+import LanguagePicker from './LanguagePicker'
 
 type Props = { onPost: () => void }
 
 export default function Navbar({ onPost }: Props) {
-  const { language, setLanguage, t } = useLanguage()
+  const { t } = useLanguage()
   const { user, profile, openAuthModal } = useAuth()
   const [profileOpen, setProfileOpen] = useState(false)
   const viewerCount = useLivePresence()
@@ -34,11 +35,7 @@ export default function Navbar({ onPost }: Props) {
           {viewerCount !== null && <span className="live-mark" data-testid="live-presence" aria-label={t('presence.viewersAria', { count: viewerCount })} style={{ display: 'flex', gap: 5, fontSize: 10 }}>
             <i className="live-dot" aria-hidden="true" />{t('presence.viewers', { count: viewerCount })}
           </span>}
-          <div className="lang-switch" role="group" aria-label={t('language')}>
-            {(['es', 'en', 'fr', 'pt'] as const).map((code) => (
-              <button key={code} type="button" className={language === code ? 'active' : ''} aria-pressed={language === code} onClick={() => setLanguage(code)}>{code.toUpperCase()}</button>
-            ))}
-          </div>
+          <LanguagePicker />
           {user ? (
             <button type="button" className="soft-button nav-account" onClick={() => setProfileOpen(true)} aria-label={t('profile.open')} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, maxWidth: 160 }}>
               <span className="nav-account__avatar" style={{ background: profile?.avatar_color ?? '#BAE6FD' }}><Snowflake size={15} /></span>

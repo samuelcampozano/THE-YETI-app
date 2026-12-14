@@ -2,7 +2,7 @@ export const purityCategories = ['clean_water', 'beach_street', 'zero_waste', 'g
 
 export type PurityCategory = (typeof purityCategories)[number]
 
-export type Language = 'es' | 'en' | 'fr' | 'pt'
+export type Language = 'en' | 'es' | 'fr' | 'pt' | 'de' | 'ja' | 'ko' | 'zh'
 export type LocaleTranslations = Partial<Record<Language, string>>
 export type ActTranslations = LocaleTranslations & { locations?: LocaleTranslations }
 
