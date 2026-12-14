@@ -40,7 +40,8 @@ export async function archivePurityProof(proof: PurityProofArchive): Promise<str
   const attempts = publishers.map(async (baseUrl) => {
     const controller = new AbortController()
     controllers.push(controller)
-    const timeout = setTimeout(() => controller.abort(), 4_500)
+    // Testnet's official publisher measured 11 seconds end-to-end; allow bounded headroom.
+    const timeout = setTimeout(() => controller.abort(), 18_000)
     try {
       const response = await fetch(`${baseUrl}/v1/blobs?epochs=5`, {
         method: 'PUT',
