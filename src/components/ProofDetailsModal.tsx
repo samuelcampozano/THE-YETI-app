@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCurrentAccount, useCurrentNetwork, useDAppKit } from '@mysten/dapp-kit-react'
-import { Check, Copy, ExternalLink, Leaf, ShieldCheck, Snowflake, X } from 'lucide-react'
+import { Check, Copy, ExternalLink, Leaf, LoaderCircle, ShieldCheck, Snowflake, X } from 'lucide-react'
 import { Transaction } from '@mysten/sui/transactions'
 import { useLanguage } from '../i18n/LanguageContext'
 import type { SuiNetwork } from '../lib/suiClient'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { PURITY_REGISTRY_ID, SUI_PACKAGE_ID, WALRUS_AGGREGATOR_URL } from '../lib/suiConfig'
-import type { PurityCategory } from '../types/purity'
+import { verifyActProofLive, type ProofVerification } from '../lib/proofVerifier'
+import type { PurityAct, PurityCategory } from '../types/purity'
 
 type Props = {
   open: boolean
@@ -25,6 +26,7 @@ type Props = {
   onUpvote?: () => void | Promise<void>
   actId?: string
   category?: PurityCategory
+  act?: PurityAct
 }
 
 const modalSurface = {
@@ -76,6 +78,7 @@ export default function ProofDetailsModal({
   onUpvote,
   actId,
   category,
+  act,
 }: Props) {
   const { t } = useLanguage()
   const { session, openAuthModal } = useAuth()
@@ -92,6 +95,11 @@ export default function ProofDetailsModal({
   const [anchorMessage, setAnchorMessage] = useState('')
   const [anchorDigest, setAnchorDigest] = useState<string | null>(null)
   const [anchorError, setAnchorError] = useState(false)
+  const [archiveBusy, setArchiveBusy] = useState(false)
+  const [archiveMessage, setArchiveMessage] = useState('')
+  const [proofCheckBusy, setProofCheckBusy] = useState(false)
+  const [proofResult, setProofResult] = useState<ProofVerification | null>(null)
+  const [activeWalrusBlobId, setActiveWalrusBlobId] = useState(walrusBlobId ?? null)
 
   useEffect(() => {
     if (!open) return
@@ -110,8 +118,56 @@ export default function ProofDetailsModal({
       setAnchorMessage('')
       setAnchorDigest(null)
       setAnchorError(false)
+      setArchiveMessage('')
+      setProofResult(null)
+      setActiveWalrusBlobId(walrusBlobId ?? null)
     }
-  }, [open])
+  }, [open, walrusBlobId])
+
+  const verifyProof = async () => {
+    if (!act || proofCheckBusy) return
+    setProofCheckBusy(true)
+    setProofResult(null)
+    try {
+      setProofResult(await verifyActProofLive({ ...act, walrus_blob_id: activeWalrusBlobId }))
+    } catch {
+      setProofResult({ status: 'failed', checks: [], verifiedAt: new Date().toISOString(), latencyMs: 0 })
+    } finally {
+      setProofCheckBusy(false)
+    }
+  }
+
+  const retryArchive = async () => {
+    if (!actId || archiveBusy) return
+    if (!session) {
+      openAuthModal('general')
+      return
+    }
+    const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_SUPABASE_ANON_KEY } = import.meta.env
+    const apiKey = VITE_SUPABASE_PUBLISHABLE_KEY?.trim() || VITE_SUPABASE_ANON_KEY?.trim()
+    if (!VITE_SUPABASE_URL || !apiKey) {
+      setArchiveMessage('sui.proofVerifier.archiveUnavailable')
+      return
+    }
+    setArchiveBusy(true)
+    setArchiveMessage('')
+    try {
+      const response = await fetch(`${VITE_SUPABASE_URL.replace(/\/$/, '')}/functions/v1/walrus-retry-archive`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}`, apikey: apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actId }),
+        signal: AbortSignal.timeout(20_000),
+      })
+      const payload = await response.json().catch(() => ({})) as { walrusBlobId?: string }
+      if (!response.ok || !payload.walrusBlobId) throw new Error('archive_failed')
+      setActiveWalrusBlobId(payload.walrusBlobId)
+      setArchiveMessage('sui.proofVerifier.archiveDone')
+    } catch {
+      setArchiveMessage('sui.proofVerifier.archiveFailed')
+    } finally {
+      setArchiveBusy(false)
+    }
+  }
 
   const copyFingerprint = async () => {
     if (!proofSha256) return
@@ -165,7 +221,7 @@ export default function ProofDetailsModal({
       setAnchorMessage('sui.walletRequired')
       return
     }
-    if (!actId || !category || !proofSha256 || !walrusBlobId || anchorBusy) return
+    if (!actId || !category || !proofSha256 || !activeWalrusBlobId || anchorBusy) return
     if (activeNetwork !== 'testnet') {
       await dAppKit.switchNetwork('testnet')
       setAnchorError(false)
@@ -189,7 +245,7 @@ export default function ProofDetailsModal({
           transaction.object(PURITY_REGISTRY_ID),
           transaction.pure.string(actHash),
           transaction.pure.vector('u8', hexToBytes(proofSha256)),
-          transaction.pure.string(walrusBlobId),
+          transaction.pure.string(activeWalrusBlobId),
           transaction.pure.string(category),
           transaction.object('0x6'),
         ],
@@ -263,9 +319,36 @@ export default function ProofDetailsModal({
               <div><strong style={sectionLabel}>{t('sui.proofImpact')}</strong><div style={{ fontSize: 12, fontWeight: 800 }}>{impactBadge}</div></div>
             </div>}
 
-            {walrusBlobId && <a href={walrusBlobUrl(walrusBlobId)} target="_blank" rel="noreferrer" style={linkRow}>
-              <span><strong style={sectionLabel}>{t('sui.walrus')}</strong><code style={{ display: 'block', color: '#476B8A', fontSize: 10, marginTop: 3 }}>{walrusBlobId}</code></span><ExternalLink size={15} />
+            {activeWalrusBlobId && <a href={walrusBlobUrl(activeWalrusBlobId)} target="_blank" rel="noreferrer" style={linkRow}>
+              <span><strong style={sectionLabel}>{t('sui.walrus')}</strong><code style={{ display: 'block', color: '#476B8A', fontSize: 10, marginTop: 3 }}>{activeWalrusBlobId}</code></span><ExternalLink size={15} />
             </a>}
+
+            {!activeWalrusBlobId && actId && <section style={cardStyle}>
+              <strong style={sectionLabel}>{t('sui.proofVerifier.archiveTitle')}</strong>
+              <p style={{ margin: 0, color: '#7893A5', fontSize: 10, lineHeight: 1.45 }}>{t('sui.proofVerifier.archiveHint')}</p>
+              <button type="button" onClick={() => void retryArchive()} disabled={archiveBusy} style={{ ...tipButton, width: '100%', opacity: archiveBusy ? .7 : 1 }}>
+                {archiveBusy ? <LoaderCircle size={14} className="spin-soft" /> : <Leaf size={14} />}{archiveBusy ? t('sui.proofVerifier.archiveWorking') : t('sui.proofVerifier.archiveAction')}
+              </button>
+              {archiveMessage && <p role="status" style={{ margin: 0, color: archiveMessage.endsWith('Done') ? '#15755E' : '#B54758', fontSize: 10 }}>{t(archiveMessage)}</p>}
+            </section>}
+
+            {act && <section data-testid="proof-verifier" style={{ ...cardStyle, marginTop: 4 }}>
+              <strong style={sectionLabel}>{t('sui.proofVerifier.title')}</strong>
+              <p style={{ margin: 0, color: '#7893A5', fontSize: 10, lineHeight: 1.45 }}>{t('sui.proofVerifier.hint')}</p>
+              <button type="button" data-testid="proof-verify-button" onClick={() => void verifyProof()} disabled={proofCheckBusy || !activeWalrusBlobId || !suiTxDigest} style={{ ...tipButton, width: '100%', opacity: proofCheckBusy ? .7 : 1 }}>
+                {proofCheckBusy ? <LoaderCircle size={14} className="spin-soft" /> : <ShieldCheck size={14} />}{proofCheckBusy ? t('sui.proofVerifier.checking') : t('sui.proofVerifier.action')}
+              </button>
+              {proofResult && <div role="status" data-testid="proof-verify-receipt" style={{ display: 'grid', gap: 6, padding: 10, border: `1px solid ${proofResult.status === 'verified' ? '#A8E4CA' : '#D7EDF7'}`, borderRadius: 12, background: proofResult.status === 'verified' ? '#F0FDF7' : '#F8FDFF' }}>
+                <strong style={{ color: proofResult.status === 'verified' ? '#15755E' : '#476B8A', fontSize: 11 }}>{t(`sui.proofVerifier.status.${proofResult.status}`)} · {proofResult.latencyMs} ms</strong>
+                {(['walrus', 'sui', 'metadata'] as const).map((id) => {
+                  const check = proofResult.checks.find((item) => item.id === id)
+                  return <span key={id} data-testid={`proof-check-${id}`} style={{ display: 'flex', alignItems: 'center', gap: 6, color: check?.passed ? '#15755E' : '#7893A5', fontSize: 10 }}>
+                    {check?.passed ? <Check size={13} /> : <X size={13} />}{t(`sui.proofVerifier.checks.${id}`)}: {t(`sui.proofVerifier.result.${check?.passed ? 'pass' : 'fail'}`)}
+                  </span>
+                })}
+                {proofResult.verifiedAt && <small style={{ color: '#7893A5', fontSize: 9 }}>{t('sui.proofVerifier.checkedAt')}: {new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(new Date(proofResult.verifiedAt))}</small>}
+              </div>}
+            </section>}
 
             {visibleDigest && <a href={explorerTransactionUrl(anchorDigest ? 'testnet' : network, visibleDigest)} target="_blank" rel="noreferrer" style={linkRow}>
               <span><strong style={sectionLabel}>{t('sui.transaction')}</strong><code style={{ display: 'block', color: '#476B8A', fontSize: 10, marginTop: 3 }}>{visibleDigest}</code></span><ExternalLink size={15} />
@@ -274,10 +357,10 @@ export default function ProofDetailsModal({
             {!visibleDigest && actId && <section style={{ ...cardStyle, marginBottom: 12 }}>
               <strong style={sectionLabel}>{t('sui.anchorTitle')}</strong>
               <p style={{ margin: 0, color: '#7893A5', fontSize: 10, lineHeight: 1.45 }}>{t('sui.anchorHint')}</p>
-              <button type="button" onClick={() => void anchorProof()} disabled={anchorBusy || !proofSha256 || !walrusBlobId} style={{ ...tipButton, width: '100%', opacity: anchorBusy || !proofSha256 || !walrusBlobId ? .62 : 1 }}>
+              <button type="button" onClick={() => void anchorProof()} disabled={anchorBusy || !proofSha256 || !activeWalrusBlobId} style={{ ...tipButton, width: '100%', opacity: anchorBusy || !proofSha256 || !activeWalrusBlobId ? .62 : 1 }}>
                 <ShieldCheck size={14} />{anchorBusy ? t('sui.anchorWorking') : t('sui.anchorAction')}
               </button>
-              {(!proofSha256 || !walrusBlobId) && <small style={{ color: '#7893A5' }}>{t('sui.anchorNeedsArchive')}</small>}
+          {(!proofSha256 || !activeWalrusBlobId) && <small style={{ color: '#7893A5' }}>{t('sui.anchorNeedsArchive')}</small>}
               {anchorMessage && <p role={anchorError ? 'alert' : 'status'} style={{ margin: 0, color: anchorError ? '#B54758' : '#15755E', fontSize: 10 }}>{t(anchorMessage)}</p>}
             </section>}
 
