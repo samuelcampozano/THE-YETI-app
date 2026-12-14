@@ -95,6 +95,9 @@ export async function verifyActProofLive(act: PurityAct): Promise<ProofVerificat
   try {
     const validHash = /^[a-f\d]{64}$/i.test(act.proof_sha256 ?? '')
     const createdAt = new Date(act.created_at).toISOString()
+    const walrusCreatedAt = typeof proof?.created_at === 'string'
+      ? new Date(proof.created_at).toISOString()
+      : null
     const canonical = `${act.image_url}\n${act.caption}\n${act.location ?? ''}\n${createdAt}`
     const computed = await sha256Hex(new TextEncoder().encode(canonical))
     const localMatches = validHash && computed === act.proof_sha256?.toLowerCase()
@@ -102,7 +105,7 @@ export async function verifyActProofLive(act: PurityAct): Promise<ProofVerificat
       && proof.proof_sha256 === act.proof_sha256
       && proof.image_url === act.image_url
       && proof.location === act.location
-      && proof.created_at === createdAt
+      && walrusCreatedAt === createdAt
       && proof.category === act.category)
     const suiMatches = Boolean(event && bytesFromProof(event.proof_sha256) === computed)
     checks.push(passed('metadata', Boolean(localMatches && walrusMatches && suiMatches), localMatches ? 'metadata_mismatch' : 'metadata_hash_mismatch'))
