@@ -14,6 +14,10 @@ A real-time community feed for small acts that keep water, streets, and coastlin
 
 Browse the [Manta coast impact map](https://samuelcampozano.github.io/THE-YETI-app/) and inspect all ten [Sui Testnet proof anchors](docs/CLAY_HACKATHON_SUBMISSION.md#proof-of-purity-anchors).
 
+## Verify and reuse the public data
+
+Every post's Proof Details view can independently verify its Walrus archive, SHA-256 fingerprint, and Sui Testnet anchor in the browser. The On-Chain Ledger also includes an open civic data view with neighborhood and category summaries and downloadable JSON or CSV records.
+
 ## Run locally
 
 ```sh
@@ -29,7 +33,10 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. The
 - **Supabase:** Auth, Yeti profiles, PostgreSQL feed and comments, photo Storage, and Realtime updates.
 - **Sui:** Wallet Standard and optional Enoki wallets, dApp Kit React, gRPC app reads, and a live GraphQL proof ledger. Wallet linking checks address aliases on-network with `checkAddressAliases: true`.
 - **Proof records:** All ten Manta acts have deterministic SHA-256 fingerprints, public Walrus proof blobs, and successful Sui Testnet anchor transactions.
+- **Independent verification:** Browser-side Web Crypto and Sui GraphQL checks compare each feed record with its Walrus proof and emitted on-chain anchor event.
+- **Open data:** Export the public feed's proof metadata, neighborhood coverage, and category totals as JSON or CSV.
 - **Manta coast map:** A lightweight SVG maps live acts to local neighborhoods without map tiles or third-party tracking.
+- **PWA and presence:** A scoped service worker keeps the app shell available offline while fetching live content from the network; Realtime Presence shows connected visitors without storing presence rows.
 - **Move:** `move/yetipure/` contains the YetiBadge, proof anchor, and tip package. The published Testnet package and registry identifiers are listed in [`docs/CLAY_HACKATHON_SUBMISSION.md`](docs/CLAY_HACKATHON_SUBMISSION.md).
 - **Language:** The consumer UI supports Spanish, English, French, and Portuguese.
 
@@ -54,6 +61,8 @@ node scripts/verify-full-experience-e2e.mjs
 ```
 
 The live verification suite checks the public feed, the ten Sui anchors, the Walrus records, the map, GraphQL ledger, and guided tour. Its temporary authenticated writes are cleaned up. Deterministic mode does not call Cerebras. Do not run scripts that publish, upload, or send transactions unless those side effects are intended.
+
+Check README and submission links with `node scripts/verify-docs-links.mjs`. See the [3-minute demo recording guide](docs/DEMO_RECORDING_GUIDE.md) for the on-screen walkthrough.
 
 ## Docker
 

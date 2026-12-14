@@ -14,7 +14,7 @@ const projectHandles = [
 ]
 const locales = ['es', 'en', 'fr', 'pt']
 const checks = []
-const auditDir = '/tmp/yetipure-phase4-audit'
+const auditDir = '/tmp/yetipure-phase5-audit'
 
 function record(name, passed, detail = '') {
   checks.push({ name, passed })
@@ -146,6 +146,38 @@ async function checkStaticHygiene() {
   const contents = await Promise.all(files.map((path) => readFile(path, 'utf8')))
   const deprecated = /from\s+['"]@mysten\/dapp-kit['"]|from\s+['"]@mysten\/sui\/jsonRpc['"]|\bSuiJsonRpcClient\b|\bgetJsonRpcFullnodeUrl\b|\.getOwnedObjects\s*\(|\.getTransactionBlock\s*\(|\bsuix_[A-Za-z0-9_]+|\bsui_(?:get|try|execute|devInspect|dryRun|multiGet|query)[A-Za-z0-9_]*/
   record('Application has no deprecated Sui JSON-RPC calls', contents.every((text) => !deprecated.test(text)))
+
+  const translationText = await readFile('src/i18n/translations.ts', 'utf8')
+  const localeKeys = Object.fromEntries(['es', 'en', 'fr', 'pt'].map((locale) => {
+    const start = translationText.search(new RegExp(`\\b${locale}\\s*:\\s*\\{`))
+    if (start < 0) return [locale, []]
+    const open = translationText.indexOf('{', start)
+    let depth = 0
+    let quote = ''
+    let escaped = false
+    let end = -1
+    for (let index = open; index < translationText.length; index += 1) {
+      const character = translationText[index]
+      if (quote) {
+        if (escaped) escaped = false
+        else if (character === '\\') escaped = true
+        else if (character === quote) quote = ''
+        continue
+      }
+      if (character === '"' || character === "'" || character === '`') quote = character
+      else if (character === '{') depth += 1
+      else if (character === '}' && --depth === 0) { end = index; break }
+    }
+    if (end < 0) return [locale, []]
+    const block = translationText.slice(open, end + 1)
+    const codeOnly = block.replace(/(['"`])(?:\\.|(?!\1)[\s\S])*?\1/g, ' ')
+      .replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, ' ')
+    const keys = [...codeOnly.matchAll(/\b([A-Za-z_$][\w$]*)\s*:/g)].map((match) => match[1]).sort()
+    return [locale, keys]
+  }))
+  const localeNames = ['es', 'en', 'fr', 'pt']
+  const referenceKeys = JSON.stringify(localeKeys.en)
+  record('All four translation locales have matching keys', localeNames.every((locale) => localeKeys[locale]?.length > 0 && JSON.stringify(localeKeys[locale]) === referenceKeys))
 }
 
 async function auditBackend({ url, publishableKey, serviceKey, managementToken, privateEnv, localEnv }) {
@@ -242,6 +274,11 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
     fetch(`${productionUrl}og-card.png`, { signal: AbortSignal.timeout(15_000) }),
     fetch(productionUrl, { signal: AbortSignal.timeout(15_000) }),
   ])
+  const workerResponse = await fetch(`${productionUrl}sw.js`, { signal: AbortSignal.timeout(15_000) })
+  const workerSource = workerResponse.ok ? await workerResponse.text() : ''
+  record('Production service worker is served as JavaScript', workerResponse.status === 200
+    && /javascript/i.test(workerResponse.headers.get('content-type') ?? '')
+    && workerSource.includes('skipWaiting'))
   const indexHtml = indexResponse.ok ? await indexResponse.text() : ''
   const ogBytes = ogResponse.ok ? Buffer.from(await ogResponse.arrayBuffer()) : Buffer.alloc(0)
   const ogDimensions = ogBytes.length >= 24 && ogBytes.toString('hex', 0, 8) === '89504e470d0a1a0a'
@@ -271,12 +308,13 @@ async function auditBackend({ url, publishableKey, serviceKey, managementToken, 
     ['sui-wallet-challenge', { suiAddress: `0x${'1'.repeat(64)}` }],
     ['sui-wallet-link', { suiAddress: `0x${'1'.repeat(64)}`, signature: 'invalid', nonce: 'invalid', network: 'testnet', authKind: 'wallet' }],
     ['sui-record-anchor', { mode: 'anchor_act', actId: acts[0]?.id, txDigest: 'invalid' }],
+    ['walrus-retry-archive', { actId: acts[0]?.id }],
   ]) {
     const response = await fetch(fnUrl(name), { method: 'POST', headers: basicHeaders, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000) })
     protectedUnauthPass &&= response.status === 401
     await response.arrayBuffer()
   }
-  record('All AI and Sui write functions reject unsigned calls', protectedUnauthPass, 'HTTP 401 before writes')
+  record('All protected AI, Sui, and Walrus archive functions reject unsigned calls', protectedUnauthPass, 'HTTP 401 before writes')
 
   const guestHeaders = { ...basicHeaders, Prefer: 'return=representation' }
   const guestAct = await fetch(`${url.replace(/\/$/, '')}/rest/v1/purity_acts`, {
@@ -535,6 +573,9 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     page.on('requestfailed', (request) => failures.push(request.url()))
     page.on('response', (response) => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`) })
     await page.goto(siteUrl, { waitUntil: 'networkidle', timeout: 60_000 })
+    await page.waitForTimeout(1_000)
+    const serviceWorkerRegistered = await page.evaluate(async () => Boolean(await navigator.serviceWorker?.getRegistration('./')))
+    record('Production service worker registers within app scope', serviceWorkerRegistered)
     await page.waitForFunction(() => document.querySelectorAll('.feed-card').length >= 10, undefined, { timeout: 30_000 })
     await page.locator('.feed-photo').evaluateAll((images) => images.forEach((image) => { image.loading = 'eager' }))
     await page.waitForFunction(() => [...document.querySelectorAll('.feed-photo')].every((image) => image.complete && image.naturalWidth > 0), undefined, { timeout: 30_000 })
@@ -574,6 +615,25 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     const ledgerOnChainConfirmed = /10/.test(anchoredMetric) && ledgerLinks >= 10
       && await ledgerModal.getByText(/0xae519a47308dc5e491242fb98fa902fe6b66e131ac46f5cf959d52e497c48d0f/).count() > 0
     await page.screenshot({ path: `${auditDir}/onchain-ledger.png`, fullPage: false })
+    const openDataTab = ledgerModal.getByTestId('open-data-tab')
+    await openDataTab.click()
+    const jsonExport = ledgerModal.getByTestId('open-data-json-export')
+    const csvExport = ledgerModal.getByTestId('open-data-csv-export')
+    const dataViewText = await ledgerModal.innerText()
+    const openDataRendered = await jsonExport.isVisible() && await csvExport.isVisible()
+      && /neighbou?r|quartier|barrio|bairro|category|catégorie|categoría|categoria/i.test(dataViewText)
+    await page.screenshot({ path: `${auditDir}/open-data-tab.png`, fullPage: false })
+    let jsonExported = false
+    let csvExported = false
+    try {
+      const jsonDownload = page.waitForEvent('download', { timeout: 8_000 })
+      await jsonExport.click()
+      jsonExported = Boolean((await jsonDownload).suggestedFilename())
+      const csvDownload = page.waitForEvent('download', { timeout: 8_000 })
+      await csvExport.click()
+      csvExported = Boolean((await csvDownload).suggestedFilename())
+    } catch { /* The data view is still checked separately from browser download support. */ }
+    record('Open Impact Data shows live breakdowns and exports JSON and CSV', openDataRendered && jsonExported && csvExported)
     await page.keyboard.press('Escape')
     await ledgerModal.waitFor({ state: 'detached', timeout: 4_000 }).catch(() => undefined)
     record('On-chain ledger shows live GraphQL metrics and Sui transaction links', ledgerOnChainConfirmed && await ledgerModal.count() === 0)
@@ -632,6 +692,18 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     const proofLinkCount = await proofModal.locator('a[href*="walrus-testnet"]').count()
       + await proofModal.locator('a[href*="suiscan.xyz/testnet/tx"]').count()
     await page.screenshot({ path: `${auditDir}/proof-modal.png` })
+    const proofVerifyButton = proofModal.getByTestId('proof-verify-button')
+    await proofVerifyButton.click()
+    const proofReceipt = proofModal.getByTestId('proof-verify-receipt')
+    await proofReceipt.waitFor({ state: 'visible', timeout: 45_000 })
+    await page.waitForFunction(() => {
+      const receipt = document.querySelector('[data-testid="proof-verify-receipt"]')
+      return Boolean(receipt?.textContent?.match(/verified|verificado|vérifié|verificado/i))
+    }, undefined, { timeout: 45_000 })
+    const proofReceiptText = await proofReceipt.innerText()
+    const proofChecksCount = await proofReceipt.locator('[data-testid^="proof-check-"]').count()
+    await page.screenshot({ path: `${auditDir}/proof-verified-receipt.png` })
+    record('Browser cryptographic verifier confirms Walrus, Sui, and metadata checks', proofChecksCount >= 3 && /walrus/i.test(proofReceiptText) && /sui/i.test(proofReceiptText))
     await page.keyboard.press('Escape')
     await proofModal.waitFor({ state: 'detached', timeout: 4_000 }).catch(() => undefined)
     record('Proof modal presents Walrus and Sui links and closes with Escape', proofLinkCount >= 2 && await proofModal.count() === 0)

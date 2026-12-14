@@ -76,29 +76,35 @@ All ten Manta posts have an HTTP 200 Walrus proof blob and a successful Sui Test
 - Wallet-link signature verification sets `checkAddressAliases: true`; the verifier uses the network-confirmed address rather than deriving identity from a public key.
 - Walrus Testnet stores compact, public proof documents. The feed retains blob IDs and transaction digests for independent inspection.
 - A live GraphQL ledger displays registry proof/tip counters and verifiable transaction links; an SVG Manta coast map connects neighborhood activity to feed posts.
+- **Independent proof verification:** visitors can compare the feed metadata with the Walrus proof JSON, recompute the SHA-256 fingerprint with browser Web Crypto, and check the Sui transaction and emitted event through Testnet GraphQL.
+- **Open civic data:** the ledger exports public proof records as CSV or JSON and summarizes verified activity by neighborhood and eco-category.
+- **Realtime presence and installability:** a lightweight Supabase Presence channel shows currently connected visitors without database writes; a scoped service worker caches the app shell while keeping live data network-first.
 - Supabase Auth, Row Level Security, Realtime, and a four-language Spanish, English, French, and Portuguese interface.
 - **Zero-cost dual-mode guardrails:** with `CEREBRAS_API_KEY` absent, authenticated posts and comments use deterministic text/media validation, four-locale schema-compatible content, daily quotas, SHA-256 proofs, and non-blocking Walrus archival at `$0.00` model spend. This path does not semantically classify image content or translate copy. Adding the key to Supabase Edge Function Secrets activates Cerebras Qwen vision and gpt-oss comment pipelines without frontend changes.
 - User JWT checks, RLS write lockdown, and per-user, per-IP, and global call limits remain active in both modes. No Cerebras request is needed to verify this submission's chain artifacts.
 
-## 3:30-minute demo recording outline
+## 3-minute demo recording guide
+
+Use the detailed [recording checklist](DEMO_RECORDING_GUIDE.md) for camera framing, transition notes, and final preflight.
 
 | Time | Shot | Narration / action |
 | --- | --- | --- |
-| 0:00–0:20 | Open the live YetiPure feed | “YetiPure makes small local acts visible. This feed shows real community work around Manta.” |
-| 0:20–0:45 | Scroll three Manta cards | Show clean water, reusable containers, cleanup, and localized impact labels. Switch language once. |
-| 0:45–1:10 | Open a proof detail | Point out the SHA-256 fingerprint and open its Walrus Testnet proof blob. |
-| 1:10–1:35 | Open an anchored post | Follow the Sui Testnet transaction link and show the successful proof-anchor transaction. |
-| 1:35–2:05 | Open the profile wallet section | Connect a Testnet Wallet Standard wallet and show the verified linked Yeti profile. Do not reveal recovery words or private material. |
-| 2:05–2:35 | Mint or update the YetiBadge | Approve the Testnet transaction in the wallet, then show the resulting badge object and explorer link. |
-| 2:35–2:55 | Show the Move and Walrus records | Open the package, shared registry, and logo blob links from the submission kit. |
-| 2:55–3:15 | Generate the Yeti Impact Card | Download or share the generated card and show the QR code opening YetiPure. |
-| 3:15–3:30 | Close on the feed | “Small acts add up. YetiPure keeps the proof close to the people who made it.” |
+| 0:00–0:25 | Open the live feed | Show Manta acts and switch between Spanish and English. |
+| 0:25–0:55 | Explore map and missions | Tap a neighborhood pin, clear the filter, then show the live category totals. |
+| 0:55–1:40 | Verify one proof | Open Proof Details, run the three browser checks, and follow its Walrus and Sui links. |
+| 1:40–2:20 | Open the ledger and public data | Show live registry counters and export the verified dataset as CSV or JSON. |
+| 2:20–3:00 | Show wallet and close | Explain address-alias-safe wallet linking and the soulbound YetiBadge; finish on the feed. |
+
+For exact timing, transition cues, and a recording preflight, follow [`docs/DEMO_RECORDING_GUIDE.md`](DEMO_RECORDING_GUIDE.md).
 
 ## Submission readiness checklist
 
 - [x] Replace submission placeholders with live identifiers.
 - [x] Confirm all ten Manta proof blobs return HTTP 200 from the aggregator.
 - [x] Confirm all ten anchor transactions succeeded on Sui Testnet and match their posts.
+- [ ] Run the in-browser verifier and show its three independent checks on an anchored post.
+- [ ] Export the open impact data as CSV or JSON from the live ledger.
+- [ ] Run `node scripts/verify-docs-links.mjs` to check the submission links and local screenshots.
 - [ ] Run `node scripts/verify-full-experience-e2e.mjs` and record its pass count.
 - [ ] Capture the live app with wallet popups and personal information excluded.
 - [ ] Confirm every feature described above is deployed and visibly available on the submitted URL.
