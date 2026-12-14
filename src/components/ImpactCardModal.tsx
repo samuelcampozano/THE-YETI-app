@@ -16,6 +16,7 @@ type Props = {
 }
 
 const APP_URL = 'https://samuelcampozano.github.io/THE-YETI-app/'
+const CARD_FONT = '"Plus Jakarta Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", system-ui, sans-serif'
 
 function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
   ctx.beginPath()
@@ -101,23 +102,23 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
         ctx.restore()
 
         ctx.fillStyle = '#087CAD'
-        ctx.font = '800 24px Arial, sans-serif'
+        ctx.font = `800 24px ${CARD_FONT}`
         ctx.letterSpacing = '4px'
         ctx.fillText('YETIPURE', 258, 155)
         ctx.fillStyle = '#0C2D48'
-        ctx.font = '700 58px Arial, sans-serif'
+        ctx.font = `700 58px ${CARD_FONT}`
         ctx.letterSpacing = '0px'
-        drawFittedText(ctx, t('sui.impactCard.title'), 112, 322, 820, '700 58px Arial, sans-serif', 35)
+        drawFittedText(ctx, t('sui.impactCard.title'), 112, 322, 820, `700 58px ${CARD_FONT}`, 31)
         ctx.fillStyle = '#476B8A'
-        drawFittedText(ctx, handle || 'Yeti', 112, 400, 820, '700 33px Arial, sans-serif', 22)
+        drawFittedText(ctx, handle || 'Yeti', 112, 400, 820, `700 33px ${CARD_FONT}`, 19)
 
         ctx.fillStyle = '#0EA5E9'
         roundedRect(ctx, 112, 448, 856, 164, 30)
         ctx.fill()
         ctx.fillStyle = '#FFFFFF'
-        ctx.font = '800 23px Arial, sans-serif'
+        ctx.font = `800 23px ${CARD_FONT}`
         ctx.fillText(t('sui.impactCard.rank'), 148, 494)
-        drawFittedText(ctx, rank, 148, 550, 760, '700 36px Arial, sans-serif', 23)
+        drawFittedText(ctx, rank, 148, 550, 760, `700 36px ${CARD_FONT}`, 20)
 
         const metrics = [
           { label: t('sui.impactCard.points'), value: points.toLocaleString() },
@@ -135,8 +136,7 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
           ctx.font = '800 52px Arial, sans-serif'
           ctx.fillText(metric.value, x + 28, 718)
           ctx.fillStyle = '#66859B'
-          ctx.font = '700 22px Arial, sans-serif'
-          ctx.fillText(metric.label, x + 28, 770)
+          drawFittedText(ctx, metric.label, x + 28, 770, 350, `700 22px ${CARD_FONT}`, 15)
         })
 
         const badgeText = badgeObjectId ? t('sui.impactCard.badgeMinted') : t('sui.impactCard.badgeReady')
@@ -146,8 +146,7 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
         ctx.strokeStyle = '#B9EBD8'
         ctx.stroke()
         ctx.fillStyle = '#15755E'
-        ctx.font = '800 24px Arial, sans-serif'
-        drawFittedText(ctx, badgeText, 144, 908, 780, '800 24px Arial, sans-serif', 16)
+        drawFittedText(ctx, badgeText, 144, 908, 780, `800 24px ${CARD_FONT}`, 15)
         if (address) {
           const shortened = `${address.slice(0, 8)}…${address.slice(-6)}`
           ctx.fillStyle = '#66859B'
@@ -164,14 +163,13 @@ export default function ImpactCardModal({ open, onClose, handle, points, acts, r
         ctx.fill()
         ctx.drawImage(qrImage, 760, 987, 180, 180)
         ctx.fillStyle = '#66859B'
-        ctx.font = '600 19px Arial, sans-serif'
+        ctx.font = `600 19px ${CARD_FONT}`
         ctx.fillText(t('sui.impactCard.scan'), 112, 1112, 560)
         ctx.fillStyle = '#087CAD'
-        ctx.font = '700 17px Arial, sans-serif'
+        ctx.font = `700 17px ${CARD_FONT}`
         ctx.fillText('samuelcampozano.github.io/THE-YETI-app', 112, 1150, 600)
         ctx.fillStyle = '#476B8A'
-        ctx.font = '600 19px Arial, sans-serif'
-        ctx.fillText(t('sui.impactCard.footer'), 112, 1220, 820)
+        drawFittedText(ctx, t('sui.impactCard.footer'), 112, 1220, 820, `600 19px ${CARD_FONT}`, 14)
         setPreview(canvas.toDataURL('image/png'))
       } catch {
         if (active) setError(true)

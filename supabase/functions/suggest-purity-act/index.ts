@@ -16,7 +16,7 @@ const suggestionSchema = {
 }
 
 function languageName(language: string) {
-  return ({ es: 'Spanish', en: 'English', fr: 'French', pt: 'Portuguese' } as Record<string, string>)[language] ?? 'English'
+  return ({ es: 'Spanish', en: 'English', fr: 'French', pt: 'Portuguese', de: 'German', ja: 'Japanese', ko: 'Korean', zh: 'Simplified Chinese' } as Record<string, string>)[language] ?? 'English'
 }
 
 Deno.serve(async (request) => {

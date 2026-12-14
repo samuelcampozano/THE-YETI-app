@@ -1,6 +1,6 @@
 import { jsonResponse } from './cors.ts'
 
-export const languages = ['es', 'en', 'fr', 'pt'] as const
+export const languages = ['en', 'es', 'fr', 'pt', 'de', 'ja', 'ko', 'zh'] as const
 export type Language = (typeof languages)[number]
 export type Model = 'qwen-3.8-27b' | 'gpt-oss-120b'
 export type Usage = { promptTokens: number; completionTokens: number; model: Model }
@@ -58,6 +58,26 @@ export function messageForLanguage(language: Language, kind: 'rateLimit' | 'serv
       rateLimit: 'Um instante, Yeti. Tente de novo em um minuto.',
       service: 'Não foi possível concluir agora. Tente novamente.',
       rejected: 'Compartilhe um gesto de cuidado com a natureza.',
+    },
+    de: {
+      rateLimit: 'Einen Moment, Yeti. Versuch es in einer Minute erneut.',
+      service: 'Das hat gerade nicht geklappt. Bitte versuche es noch einmal.',
+      rejected: 'Teile eine kleine Tat für die Natur.',
+    },
+    ja: {
+      rateLimit: '少し待ってから、もう一度お試しください。',
+      service: '今は完了できませんでした。もう一度お試しください。',
+      rejected: '自然を大切にする行動を共有してください。',
+    },
+    ko: {
+      rateLimit: '잠시 후 다시 시도해 주세요.',
+      service: '지금은 완료할 수 없어요. 다시 시도해 주세요.',
+      rejected: '자연을 위한 작은 행동을 공유해 주세요.',
+    },
+    zh: {
+      rateLimit: '请稍等一分钟后再试。',
+      service: '暂时无法完成，请稍后重试。',
+      rejected: '分享一个关爱自然的小行动吧。',
     },
   }
   return messages[language][kind]

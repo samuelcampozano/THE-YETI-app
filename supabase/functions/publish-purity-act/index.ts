@@ -4,7 +4,7 @@ import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
 import { archivePurityProof } from '../_shared/walrus.ts'
 import { buildFallbackTranslations, getDeterministicImpactBadges, validateImagePayload, validateTextSafety } from '../_shared/fallbackGuard.ts'
 
-const locales = ['es', 'en', 'fr', 'pt'] as const
+const locales = ['en', 'es', 'fr', 'pt', 'de', 'ja', 'ko', 'zh'] as const
 const categories = ['clean_water', 'beach_street', 'zero_waste', 'good_deed'] as const
 const publishSchema = {
   type: 'object',
@@ -19,6 +19,10 @@ const publishSchema = {
         en: { type: 'string' },
         fr: { type: 'string' },
         pt: { type: 'string' },
+        de: { type: 'string' },
+        ja: { type: 'string' },
+        ko: { type: 'string' },
+        zh: { type: 'string' },
       },
       required: [...locales],
       additionalProperties: false,
@@ -30,6 +34,10 @@ const publishSchema = {
         en: { type: 'string' },
         fr: { type: 'string' },
         pt: { type: 'string' },
+        de: { type: 'string' },
+        ja: { type: 'string' },
+        ko: { type: 'string' },
+        zh: { type: 'string' },
       },
       required: [...locales],
       additionalProperties: false,
@@ -271,18 +279,18 @@ Deno.serve(async (request) => {
       approved: boolean
       rejection_reason: string
       resolved_category: string
-      translations: Record<'es' | 'en' | 'fr' | 'pt', string>
-      impact_badges: Record<'es' | 'en' | 'fr' | 'pt', string>
+      translations: Record<typeof locales[number], string>
+      impact_badges: Record<typeof locales[number], string>
     }>({
       model: 'qwen-3.8-27b',
       reasoningEffort: 'none',
-      maxTokens: 480,
+      maxTokens: 680,
       schemaName: 'verified_purity_act',
       schema: publishSchema,
       messages: [
         {
           role: 'system',
-          content: `You review user posts for a friendly environmental community. Approve visible, genuine clean-water care, beach or street cleanup, reusable items, recycling, composting, animal care, planting, and wholesome eco-friendly deeds. Reject NSFW content, screenshots, memes, violence, blank or unreadable images, gibberish, or unrelated scenes. Compare the photo with the user's caption and chosen category; reject claims contradicted by the evidence. Be conservative about measurable outcomes: never invent a precise count of items or impact not clearly supported by the photo and caption. If approved, choose the best category and translate the caption naturally into Spanish, English, French, and Portuguese, preserving Manta and other proper place names. Create one short tangible impact badge in each language (2 to 5 words). Keep the original source-language caption exactly in its matching translation. If rejected, write a short, kind reason in ${language}, leave other required fields safe and concise.`,
+          content: `You review user posts for a friendly environmental community. Approve visible, genuine clean-water care, beach or street cleanup, reusable items, recycling, composting, animal care, planting, and wholesome eco-friendly deeds. Reject NSFW content, screenshots, memes, violence, blank or unreadable images, gibberish, or unrelated scenes. Compare the photo with the user's caption and chosen category; reject claims contradicted by the evidence. Be conservative about measurable outcomes: never invent a precise count of items or impact not clearly supported by the photo and caption. If approved, choose the best category and translate the caption naturally into English, Spanish, French, Portuguese, German, Japanese, Korean, and Simplified Chinese, preserving Manta and other proper place names. Create one short tangible impact badge in each language. Keep the original source-language caption exactly in its matching translation. If rejected, write a short, kind reason in ${language}, leave other required fields safe and concise.`,
         },
         {
           role: 'user',
@@ -329,7 +337,9 @@ Deno.serve(async (request) => {
   }
   const impactBadges = Object.fromEntries(locales.map((locale) => [locale, decision.impact_badges[locale].trim().slice(0, 80)])) as Record<typeof locales[number], string>
   if (locales.some((locale) => {
-    const words = impactBadges[locale].split(/\s+/).filter(Boolean)
+    const badge = impactBadges[locale]
+    if (locale === 'ja' || locale === 'ko' || locale === 'zh') return Array.from(badge).length < 2 || Array.from(badge).length > 16
+    const words = badge.split(/\s+/).filter(Boolean)
     return words.length < 2 || words.length > 5
   })) {
     return usageResponse(request, { error: 'service_unavailable', message: messageForLanguage(language, 'service') }, 502, result.usage)

@@ -3,7 +3,7 @@ import { authServiceError, enforceAiQuota, estimateCerebrasCost, quotaResponseDa
 import { jsonResponse, preflightResponse } from '../_shared/cors.ts'
 import { buildFallbackTranslations, validateTextSafety } from '../_shared/fallbackGuard.ts'
 
-const locales = ['es', 'en', 'fr', 'pt'] as const
+const locales = ['en', 'es', 'fr', 'pt', 'de', 'ja', 'ko', 'zh'] as const
 const commentSchema = {
   type: 'object',
   properties: {
@@ -16,6 +16,10 @@ const commentSchema = {
         en: { type: 'string' },
         fr: { type: 'string' },
         pt: { type: 'string' },
+        de: { type: 'string' },
+        ja: { type: 'string' },
+        ko: { type: 'string' },
+        zh: { type: 'string' },
       },
       required: [...locales],
       additionalProperties: false,
@@ -116,15 +120,15 @@ Deno.serve(async (request) => {
     result = await callCommentModel<{
       approved: boolean
       rejection_reason: string
-      translations: Record<'es' | 'en' | 'fr' | 'pt', string>
+      translations: Record<typeof locales[number], string>
     }>({
-      maxTokens: 320,
+      maxTokens: 480,
       schemaName: 'purity_community_comment',
       schema: commentSchema,
       messages: [
         {
           role: 'system',
-          content: `You moderate short replies for a warm environmental community. Approve genuine friendly, relevant remarks in any language. Reject gibberish (including isolated repeated letters, random digits, or keyboard mashes), spam or promotional links, profanity, hate, harassment, NSFW, threats, XSS or SQL injection strings, and comments unrelated to the post. If approved, translate naturally and idiomatically into Spanish, English, French, and Portuguese while preserving the original meaning. Keep the original source-language text exactly in its matching translation. If rejected, use a brief kind explanation in ${({ es: 'Spanish', en: 'English', fr: 'French', pt: 'Portuguese' } as Record<string, string>)[language]}.`,
+          content: `You moderate short replies for a warm environmental community. Approve genuine friendly, relevant remarks in any language. Reject gibberish (including isolated repeated letters, random digits, or keyboard mashes), spam or promotional links, profanity, hate, harassment, NSFW, threats, XSS or SQL injection strings, and comments unrelated to the post. If approved, translate naturally and idiomatically into English, Spanish, French, Portuguese, German, Japanese, Korean, and Simplified Chinese while preserving the original meaning. Keep the original source-language text exactly in its matching translation. If rejected, use a brief kind explanation in ${({ es: 'Spanish', en: 'English', fr: 'French', pt: 'Portuguese', de: 'German', ja: 'Japanese', ko: 'Korean', zh: 'Simplified Chinese' } as Record<string, string>)[language]}.`,
         },
         {
           role: 'user',
