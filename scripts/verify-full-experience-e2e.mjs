@@ -21,6 +21,19 @@ function record(name, passed, detail = '') {
   console.log(`${passed ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
 }
 
+async function prepareFeedScreenshots(page) {
+  const images = page.locator('.feed-photo')
+  const count = await images.count()
+  for (let index = 0; index < count; index += 1) {
+    const image = images.nth(index)
+    await image.evaluate((element) => { element.loading = 'eager' })
+    await image.scrollIntoViewIfNeeded()
+    await image.evaluate((element) => element.decode().catch(() => undefined))
+  }
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await page.waitForTimeout(250)
+}
+
 function parseEnv(source) {
   return new Map(source.split(/\r?\n/).flatMap((line) => {
     const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/)
@@ -579,6 +592,7 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await page.waitForFunction(() => document.querySelectorAll('.feed-card').length >= 10, undefined, { timeout: 30_000 })
     await page.locator('.feed-photo').evaluateAll((images) => images.forEach((image) => { image.loading = 'eager' }))
     await page.waitForFunction(() => [...document.querySelectorAll('.feed-photo')].every((image) => image.complete && image.naturalWidth > 0), undefined, { timeout: 30_000 })
+    await prepareFeedScreenshots(page)
     const desktopFits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     record('Desktop feed fits the 1440px viewport without horizontal overflow', desktopFits)
     await page.screenshot({ path: `${auditDir}/desktop.png`, fullPage: true })
@@ -617,8 +631,14 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await page.screenshot({ path: `${auditDir}/onchain-ledger.png`, fullPage: false })
     const openDataTab = ledgerModal.getByTestId('open-data-tab')
     await openDataTab.click()
+    await ledgerModal.getByTestId('open-impact-data').waitFor({ state: 'visible', timeout: 5_000 })
     const jsonExport = ledgerModal.getByTestId('open-data-json-export')
     const csvExport = ledgerModal.getByTestId('open-data-csv-export')
+    await Promise.all([
+      ledgerModal.getByTestId('open-data-neighborhood').first().waitFor({ state: 'visible', timeout: 20_000 }),
+      jsonExport.waitFor({ state: 'visible', timeout: 20_000 }),
+      csvExport.waitFor({ state: 'visible', timeout: 20_000 }),
+    ])
     const dataViewText = await ledgerModal.innerText()
     const openDataRendered = await jsonExport.isVisible() && await csvExport.isVisible()
       && /neighbou?r|quartier|barrio|bairro|category|catégorie|categoría|categoria/i.test(dataViewText)
@@ -871,6 +891,7 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     await mobile.goto(siteUrl, { waitUntil: 'networkidle', timeout: 60_000 })
     await mobile.locator('.feed-photo').evaluateAll((images) => images.forEach((image) => { image.loading = 'eager' }))
     await mobile.waitForFunction(() => [...document.querySelectorAll('.feed-photo')].every((image) => image.complete && image.naturalWidth > 0), undefined, { timeout: 30_000 })
+    await prepareFeedScreenshots(mobile)
     await mobile.screenshot({ path: `${auditDir}/mobile.png`, fullPage: true })
     const noOverflow = await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     const dock = mobile.locator('.mobile-bottom-nav')
