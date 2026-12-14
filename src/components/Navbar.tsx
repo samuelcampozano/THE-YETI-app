@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { LogIn, Plus, Snowflake } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../i18n/LanguageContext'
+import { useLivePresence } from '../hooks/useLivePresence'
 import AuthModal from './AuthModal'
 import ProfileDrawer from './ProfileDrawer'
 import MobileBottomNav from './MobileBottomNav'
@@ -12,6 +13,7 @@ export default function Navbar({ onPost }: Props) {
   const { language, setLanguage, t } = useLanguage()
   const { user, profile, openAuthModal } = useAuth()
   const [profileOpen, setProfileOpen] = useState(false)
+  const viewerCount = useLivePresence()
 
   const post = () => {
     if (!user) {
@@ -29,7 +31,9 @@ export default function Navbar({ onPost }: Props) {
           <span>YetiPure</span>
         </a>
         <div className="nav-actions">
-          <span className="live-mark"><i className="live-dot" />{t('live')}</span>
+          {viewerCount !== null && <span className="live-mark" data-testid="live-presence" aria-label={t('presence.viewersAria', { count: viewerCount })} style={{ display: 'flex', gap: 5, fontSize: 10 }}>
+            <i className="live-dot" aria-hidden="true" />{t('presence.viewers', { count: viewerCount })}
+          </span>}
           <div className="lang-switch" role="group" aria-label={t('language')}>
             {(['es', 'en', 'fr', 'pt'] as const).map((code) => (
               <button key={code} type="button" className={language === code ? 'active' : ''} aria-pressed={language === code} onClick={() => setLanguage(code)}>{code.toUpperCase()}</button>

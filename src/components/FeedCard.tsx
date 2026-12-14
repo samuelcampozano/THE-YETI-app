@@ -18,25 +18,27 @@ import type { ActTranslations, Language } from '../types/purity'
 export type FeedAct = {
   id: string
   author_name: string
-  author_color?: string | null
+  author_color: string
+  wallet_address: string | null
   category: Exclude<Category, 'all'>
   caption: string
-  location?: string | null
+  location: string | null
   image_url: string
   upvotes: number
   created_at: string
-  source_lang?: Language
-  translations?: ActTranslations | null
+  source_lang: Language
+  translations: ActTranslations | null
   impact_badges?: Partial<Record<Language, string>> | null
   ai_verified?: boolean
   user_id?: string | null
   proof_sha256?: string | null
-  walrus_blob_id?: string | null
-  sui_tx_digest?: string | null
+  walrus_blob_id: string | null
+  sui_tx_digest: string | null
 }
 
 type Props = {
   act: FeedAct
+  imagePriority?: boolean
   isUpvoted?: boolean
   onUpvote: (id: string) => void | Promise<void>
   onLiveComment?: () => void
@@ -53,7 +55,7 @@ export function relativeTime(date: string, t: (key: string, values?: Record<stri
   return t('daysAgo', { count: Math.floor(hours / 24) })
 }
 
-export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComment, onShareToast, onDelete }: Props) {
+export default function FeedCard({ act, imagePriority = false, isUpvoted = false, onUpvote, onLiveComment, onShareToast, onDelete }: Props) {
   const { language, t } = useLanguage()
   const { user, likedActIds, loading: authLoading, openAuthModal } = useAuth()
   const [loaded, setLoaded] = useState(false)
@@ -160,7 +162,7 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
       <div className="feed-photo-wrap">
         {!loaded && <div className="photo-shimmer" />}
         <button type="button" className="feed-photo-trigger" aria-label={t('lightbox.photoAlt')} onClick={() => setLightboxOpen(true)} style={{ width: '100%', height: '100%', display: 'block', padding: 0, border: 0, background: 'transparent', cursor: 'zoom-in' }}>
-          <img className="feed-photo" src={act.image_url} alt={t('lightbox.photoAlt')} loading="lazy" onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
+          <img className="feed-photo" src={act.image_url} alt={t('lightbox.photoAlt')} width="1200" height="976" loading={imagePriority ? 'eager' : 'lazy'} fetchPriority={imagePriority ? 'high' : 'auto'} decoding="async" onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
         </button>
       </div>
       <div className="feed-body">
@@ -231,6 +233,7 @@ export default function FeedCard({ act, isUpvoted = false, onUpvote, onLiveComme
       <ProofDetailsModal
         open={proofOpen}
         onClose={() => setProofOpen(false)}
+        act={act}
         proofSha256={act.proof_sha256}
         impactBadge={impactBadge}
         walrusBlobId={act.walrus_blob_id}
