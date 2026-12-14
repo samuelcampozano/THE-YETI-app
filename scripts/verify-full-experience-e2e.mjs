@@ -161,36 +161,33 @@ async function checkStaticHygiene() {
   record('Application has no deprecated Sui JSON-RPC calls', contents.every((text) => !deprecated.test(text)))
 
   const translationText = await readFile('src/i18n/translations.ts', 'utf8')
-  const localeKeys = Object.fromEntries(locales.map((locale) => {
-    const start = translationText.search(new RegExp(`\\b${locale}\\s*:\\s*\\{`))
-    if (start < 0) return [locale, []]
-    const open = translationText.indexOf('{', start)
-    let depth = 0
-    let quote = ''
-    let escaped = false
-    let end = -1
-    for (let index = open; index < translationText.length; index += 1) {
-      const character = translationText[index]
-      if (quote) {
-        if (escaped) escaped = false
-        else if (character === '\\') escaped = true
-        else if (character === quote) quote = ''
-        continue
-      }
-      if (character === '"' || character === "'" || character === '`') quote = character
-      else if (character === '{') depth += 1
-      else if (character === '}' && --depth === 0) { end = index; break }
+  const translationStart = translationText.indexOf('export const translations =')
+  const objectStart = translationText.indexOf('{', translationStart)
+  let depth = 0
+  let quoted = false
+  let escaped = false
+  let objectEnd = -1
+  for (let index = objectStart; index < translationText.length; index += 1) {
+    const character = translationText[index]
+    if (quoted) {
+      if (escaped) escaped = false
+      else if (character === '\\') escaped = true
+      else if (character === '"') quoted = false
+      continue
     }
-    if (end < 0) return [locale, []]
-    const block = translationText.slice(open, end + 1)
-    const codeOnly = block.replace(/(['"`])(?:\\.|(?!\1)[\s\S])*?\1/g, ' ')
-      .replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, ' ')
-    const keys = [...codeOnly.matchAll(/\b([A-Za-z_$][\w$]*)\s*:/g)].map((match) => match[1]).sort()
-    return [locale, keys]
-  }))
-  const localeNames = locales
+    if (character === '"') quoted = true
+    else if (character === '{') depth += 1
+    else if (character === '}' && --depth === 0) { objectEnd = index + 1; break }
+  }
+  const translationTree = objectEnd > 0 ? JSON.parse(translationText.slice(objectStart, objectEnd)) : {}
+  const collectTranslationPaths = (value, prefix = '') => Object.entries(value).flatMap(([key, child]) => {
+    const fullPath = prefix ? `${prefix}.${key}` : key
+    return child && typeof child === 'object' ? collectTranslationPaths(child, fullPath) : [fullPath]
+  })
+  const localeKeys = Object.fromEntries(locales.map((locale) => [locale, Object.keys(translationTree[locale] ?? {}).length
+    ? collectTranslationPaths(translationTree[locale]).sort() : []]))
   const referenceKeys = JSON.stringify(localeKeys.en)
-  record('All eight translation locales have matching keys', localeNames.every((locale) => localeKeys[locale]?.length > 0 && JSON.stringify(localeKeys[locale]) === referenceKeys))
+  record('All eight translation locales have matching keys', localeKeys.en.length > 0 && locales.every((locale) => JSON.stringify(localeKeys[locale]) === referenceKeys))
 }
 
 async function auditBackend({ url, publishableKey, serviceKey, managementToken, privateEnv, localEnv }) {
@@ -712,6 +709,8 @@ async function auditBrowser({ backend, publishableKey, localEnv }) {
     record('Photo lightbox opens with a loaded image and closes', lightboxImage)
 
     const proofTrigger = page.getByTestId('proof-details-trigger').first()
+    await page.getByTestId('language-picker-trigger').click()
+    await page.getByTestId('language-option-en').click()
     await proofTrigger.click()
     const proofModal = page.getByTestId('proof-details-modal')
     await proofModal.waitFor({ state: 'visible', timeout: 8_000 })
