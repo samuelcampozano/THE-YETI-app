@@ -109,9 +109,9 @@ export const translations = {
     },
     "welcome": {
       "title": "Empieza por aquí",
-      "browse": "Explora actos de Manta en 8 idiomas",
-      "join": "Entra para publicar, sugerir y sumar copos",
-      "proofs": "Abre las pruebas de Walrus y Sui",
+      "browse": "Explora acciones por el agua y ciudades más limpias desde cualquier lugar, en 8 idiomas",
+      "join": "El Capítulo Piloto #1 ya está activo en Ecuador con 10 acciones comunitarias",
+      "proofs": "Abre las pruebas independientes y el registro de Sui",
       "dismiss": "Cerrar guía"
     },
     "lightbox": {
@@ -362,7 +362,7 @@ export const translations = {
       "captionLabel": "¿Qué hiciste?",
       "captionPlaceholder": "Cuéntalo en pocas palabras…",
       "locationLabel": "Lugar",
-      "locationPlaceholder": "Manta, EC",
+      "locationPlaceholder": "Ciudad, playa o barrio (p. ej., Tokio, Lisboa, Manta)",
       "identityLabel": "Tu nombre Yeti",
       "changeName": "Cambiar",
       "publish": "Compartir acto",
@@ -428,8 +428,8 @@ export const translations = {
       "anonymous": "Yeti"
     },
     "mantaMap": {
-      "title": "La costa de Manta",
-      "subtitle": "Pequeños gestos, barrio por barrio.",
+      "title": "Capítulo Piloto #1 · Costa de Manta",
+      "subtitle": "Primer capítulo comunitario activo: comparte acciones reales desde cualquier ciudad del mundo.",
       "expand": "Ver mapa",
       "collapse": "Ocultar mapa",
       "mapLabel": "Mapa de acciones de Manta",
@@ -466,16 +466,16 @@ export const translations = {
       "skip": "Saltar recorrido",
       "close": "Cerrar recorrido",
       "finish": "Listo",
-      "step1Title": "Gestos reales de Manta",
-      "step1Body": "Explora fotos de la comunidad y cambia entre español, inglés, francés y portugués.",
-      "step2Title": "La costa, barrio por barrio",
-      "step2Body": "El mapa y las misiones muestran dónde nacen los gestos y cómo se suman.",
-      "step3Title": "Pruebas que puedes abrir",
-      "step3Body": "Cada publicación muestra su huella SHA-256 y sus archivos públicos en Walrus y Sui.",
-      "step4Title": "Un registro en Sui",
-      "step4Body": "Consulta las pruebas y propinas registradas directamente en Sui Testnet.",
-      "step5Title": "Una cuenta, un Yeti",
-      "step5Body": "Vincula una cartera, crea tu insignia Soulbound y comparte gestos con cuidado."
+      "step1Title": "Un feed global de acciones reales",
+      "step1Body": "Explora acciones por el agua limpia y el medioambiente en ocho idiomas. No necesitas una cartera para recorrerlo.",
+      "step2Title": "Capítulo Piloto #1 · Ecuador",
+      "step2Body": "Diez publicaciones reales de la comunidad ya están activas en Manta; cualquier ciudad puede replicar el modelo.",
+      "step3Title": "Pruebas que puedes comprobar",
+      "step3Body": "Verifica la huella SHA-256, el archivo en Walrus y el registro en Sui Testnet de cada acción.",
+      "step4Title": "Registro Sui y datos abiertos",
+      "step4Body": "Explora el registro de Sui Testnet y descarga los datos de impacto por barrio en CSV o JSON.",
+      "step5Title": "Tu Yeti y tu cartera Sui",
+      "step5Body": "Vincula una cartera con verificación de alias, acuña una insignia Soulbound YetiBadge y envía propinas en SUI."
     },
     "suiLedger": {
       "title": "Registro en cadena",
@@ -600,9 +600,9 @@ export const translations = {
     },
     "welcome": {
       "title": "Start here",
-      "browse": "Browse Manta acts in 8 languages",
-      "join": "Sign in to post, auto-fill, and earn snowflakes",
-      "proofs": "Open the Walrus and Sui proofs",
+      "browse": "Explore clean-water and cleaner-city acts from anywhere, in 8 languages",
+      "join": "Pilot Chapter #1 is live in Ecuador with 10 community acts",
+      "proofs": "Open independent proofs and the live Sui record",
       "dismiss": "Close guide"
     },
     "lightbox": {
@@ -853,7 +853,7 @@ export const translations = {
       "captionLabel": "What did you do?",
       "captionPlaceholder": "A few words about it…",
       "locationLabel": "Where",
-      "locationPlaceholder": "Manta, EC",
+      "locationPlaceholder": "City, beach, or neighborhood (e.g. Tokyo, Lisbon, Manta)",
       "identityLabel": "Your Yeti name",
       "changeName": "Change",
       "publish": "Share act",
@@ -919,8 +919,8 @@ export const translations = {
       "anonymous": "Yeti"
     },
     "mantaMap": {
-      "title": "The Manta coast",
-      "subtitle": "Small acts, one neighborhood at a time.",
+      "title": "Pilot Chapter #1 · Manta Coast",
+      "subtitle": "First live community chapter — post real actions from any city worldwide.",
       "expand": "Show map",
       "collapse": "Hide map",
       "mapLabel": "Map of Manta community acts",
@@ -957,16 +957,16 @@ export const translations = {
       "skip": "Skip tour",
       "close": "Close tour",
       "finish": "Done",
-      "step1Title": "Real acts from Manta",
-      "step1Body": "Browse community photos and switch between eight languages.",
-      "step2Title": "The coast, neighborhood by neighborhood",
-      "step2Body": "The map and missions show where good acts happen and how they add up.",
-      "step3Title": "Proof you can open",
-      "step3Body": "Every post shows its SHA-256 fingerprint and public Walrus and Sui records.",
-      "step4Title": "A record on Sui",
-      "step4Body": "Explore proof anchors and tips recorded on Sui Testnet.",
-      "step5Title": "One account, one Yeti",
-      "step5Body": "Link a wallet, mint your Soulbound badge, and share thoughtful acts."
+      "step1Title": "A global feed for real-world good",
+      "step1Body": "Browse clean-water and environmental actions in eight languages. No wallet is needed to explore.",
+      "step2Title": "Pilot Chapter #1 · Ecuador",
+      "step2Body": "Ten real community posts are live in Manta, with a model any city can make its own.",
+      "step3Title": "Proof you can check yourself",
+      "step3Body": "Verify the SHA-256 fingerprint, Walrus archive, and Sui Testnet record for each act.",
+      "step4Title": "A live Sui record and open data",
+      "step4Body": "Explore the Sui Testnet ledger and download neighborhood impact data as CSV or JSON.",
+      "step5Title": "Your Yeti, your Sui wallet",
+      "step5Body": "Link a wallet with alias-aware signature checks, mint a Soulbound YetiBadge, and send SUI tips."
     },
     "suiLedger": {
       "title": "On-chain ledger",
@@ -1091,9 +1091,9 @@ export const translations = {
     },
     "welcome": {
       "title": "Commencez ici",
-      "browse": "Découvrez les gestes de Manta en 8 langues",
-      "join": "Connectez-vous pour publier, suggérer et gagner des flocons",
-      "proofs": "Ouvrez les preuves Walrus et Sui",
+      "browse": "Découvrez des actions pour l’eau et des villes plus propres, partout dans le monde et en 8 langues",
+      "join": "Le chapitre pilote nº 1 est lancé en Équateur avec 10 actions de la communauté",
+      "proofs": "Consultez les preuves indépendantes et le registre Sui",
       "dismiss": "Fermer le guide"
     },
     "lightbox": {
@@ -1344,7 +1344,7 @@ export const translations = {
       "captionLabel": "Qu’avez-vous fait ?",
       "captionPlaceholder": "Racontez en quelques mots…",
       "locationLabel": "Lieu",
-      "locationPlaceholder": "Manta, EC",
+      "locationPlaceholder": "Ville, plage ou quartier (ex. Tokyo, Lisbonne, Manta)",
       "identityLabel": "Votre nom Yéti",
       "changeName": "Changer",
       "publish": "Partager le geste",
@@ -1410,8 +1410,8 @@ export const translations = {
       "anonymous": "Yéti"
     },
     "mantaMap": {
-      "title": "La côte de Manta",
-      "subtitle": "De petits gestes, quartier après quartier.",
+      "title": "Chapitre pilote nº 1 · Côte de Manta",
+      "subtitle": "Premier chapitre communautaire en ligne : partagez des actions réelles depuis n’importe quelle ville.",
       "expand": "Voir la carte",
       "collapse": "Masquer la carte",
       "mapLabel": "Carte des gestes de Manta",
@@ -1448,16 +1448,16 @@ export const translations = {
       "skip": "Passer la visite",
       "close": "Fermer la visite",
       "finish": "Terminer",
-      "step1Title": "Des gestes réels à Manta",
-      "step1Body": "Parcourez les photos de la communauté et passez de l’espagnol à l’anglais, au français ou au portugais.",
-      "step2Title": "La côte, quartier après quartier",
-      "step2Body": "La carte et les missions montrent où naissent les gestes et comment ils s’additionnent.",
-      "step3Title": "Des preuves à consulter",
-      "step3Body": "Chaque publication affiche son empreinte SHA-256 et ses archives publiques sur Walrus et Sui.",
-      "step4Title": "Un registre sur Sui",
-      "step4Body": "Consultez les preuves et les pourboires inscrits sur Sui Testnet.",
-      "step5Title": "Un compte, un Yeti",
-      "step5Body": "Associez un portefeuille, créez votre badge Soulbound et partagez vos gestes."
+      "step1Title": "Un fil mondial d’actions concrètes",
+      "step1Body": "Découvrez des actions pour l’eau et l’environnement en huit langues. Aucun portefeuille n’est nécessaire pour parcourir le fil.",
+      "step2Title": "Chapitre pilote nº 1 · Équateur",
+      "step2Body": "Dix publications réelles de la communauté sont en ligne à Manta ; chaque ville peut reprendre le modèle.",
+      "step3Title": "Des preuves à vérifier vous-même",
+      "step3Body": "Vérifiez l’empreinte SHA-256, l’archive Walrus et l’enregistrement Sui Testnet de chaque action.",
+      "step4Title": "Registre Sui et données ouvertes",
+      "step4Body": "Consultez le registre Sui Testnet et téléchargez les données d’impact par quartier en CSV ou JSON.",
+      "step5Title": "Votre Yeti, votre portefeuille Sui",
+      "step5Body": "Associez un portefeuille avec vérification des alias, créez un badge Soulbound YetiBadge et envoyez des pourboires en SUI."
     },
     "suiLedger": {
       "title": "Registre on-chain",
@@ -1582,9 +1582,9 @@ export const translations = {
     },
     "welcome": {
       "title": "Comece por aqui",
-      "browse": "Explore ações de Manta em 8 idiomas",
-      "join": "Entre para publicar, sugerir e ganhar flocos",
-      "proofs": "Abra as provas da Walrus e da Sui",
+      "browse": "Explore ações por água limpa e cidades melhores de qualquer lugar, em 8 idiomas",
+      "join": "O Capítulo Piloto nº 1 está ativo no Equador com 10 ações da comunidade",
+      "proofs": "Consulte provas independentes e o registro da Sui",
       "dismiss": "Fechar guia"
     },
     "lightbox": {
@@ -1835,7 +1835,7 @@ export const translations = {
       "captionLabel": "O que você fez?",
       "captionPlaceholder": "Conte em poucas palavras…",
       "locationLabel": "Lugar",
-      "locationPlaceholder": "Manta, EC",
+      "locationPlaceholder": "Cidade, praia ou bairro (ex.: Tóquio, Lisboa, Manta)",
       "identityLabel": "Seu nome Yeti",
       "changeName": "Alterar",
       "publish": "Compartilhar ato",
@@ -1901,8 +1901,8 @@ export const translations = {
       "anonymous": "Yeti"
     },
     "mantaMap": {
-      "title": "A costa de Manta",
-      "subtitle": "Pequenos gestos, bairro por bairro.",
+      "title": "Capítulo Piloto nº 1 · Costa de Manta",
+      "subtitle": "Primeiro capítulo comunitário ativo: publique ações reais de qualquer cidade do mundo.",
       "expand": "Ver mapa",
       "collapse": "Ocultar mapa",
       "mapLabel": "Mapa de ações de Manta",
@@ -1939,16 +1939,16 @@ export const translations = {
       "skip": "Pular tour",
       "close": "Fechar tour",
       "finish": "Concluir",
-      "step1Title": "Ações reais de Manta",
-      "step1Body": "Explore fotos da comunidade e alterne entre oito idiomas.",
-      "step2Title": "A costa, bairro por bairro",
-      "step2Body": "O mapa e as missões mostram onde os gestos acontecem e como eles se somam.",
-      "step3Title": "Provas que você pode abrir",
-      "step3Body": "Cada publicação mostra sua impressão SHA-256 e seus registros públicos na Walrus e na Sui.",
-      "step4Title": "Um registro na Sui",
-      "step4Body": "Confira as provas e gorjetas registradas na Sui Testnet.",
-      "step5Title": "Uma conta, um Yeti",
-      "step5Body": "Vincule uma carteira, crie sua insígnia Soulbound e compartilhe bons gestos."
+      "step1Title": "Um feed global de ações reais",
+      "step1Body": "Explore ações por água limpa e pelo meio ambiente em oito idiomas. Não precisa de carteira para navegar.",
+      "step2Title": "Capítulo Piloto nº 1 · Equador",
+      "step2Body": "Dez publicações reais da comunidade já estão no ar em Manta; qualquer cidade pode seguir o modelo.",
+      "step3Title": "Provas que você pode conferir",
+      "step3Body": "Verifique a impressão SHA-256, o arquivo na Walrus e o registro na Sui Testnet de cada ação.",
+      "step4Title": "Registro Sui e dados abertos",
+      "step4Body": "Explore o registro da Sui Testnet e baixe dados de impacto por bairro em CSV ou JSON.",
+      "step5Title": "Seu Yeti, sua carteira Sui",
+      "step5Body": "Conecte uma carteira com verificação de aliases, crie seu emblema Soulbound YetiBadge e envie gorjetas em SUI."
     },
     "suiLedger": {
       "title": "Registro on-chain",
@@ -2073,9 +2073,9 @@ export const translations = {
     },
     "welcome": {
       "title": "Beginnen Sie hier",
-      "browse": "Entdecke Mantas gute Taten in 8 Sprachen.",
-      "join": "Melden Sie sich an, um Beiträge zu posten, automatisch auszufüllen und Schneeflocken zu verdienen",
-      "proofs": "Öffnen Sie die Beweise für Walross und Sui",
+      "browse": "Entdecke Aktionen für sauberes Wasser und lebenswertere Städte weltweit – in 8 Sprachen",
+      "join": "Pilotkapitel 1 ist mit 10 Aktionen aus der Gemeinschaft in Ecuador live",
+      "proofs": "Öffne unabhängige Nachweise und das Sui-Register",
       "dismiss": "Anleitung schließen"
     },
     "lightbox": {
@@ -2326,7 +2326,7 @@ export const translations = {
       "captionLabel": "Was hast du gemacht?",
       "captionPlaceholder": "Ein paar Worte dazu…",
       "locationLabel": "Wo",
-      "locationPlaceholder": "Manta, Ecuador",
+      "locationPlaceholder": "Stadt, Strand oder Viertel (z. B. Tokio, Lissabon, Manta)",
       "identityLabel": "Dein Yeti-Name",
       "changeName": "Ändern",
       "publish": "Beitrag teilen",
@@ -2392,8 +2392,8 @@ export const translations = {
       "anonymous": "Yeti"
     },
     "mantaMap": {
-      "title": "Mantas Küste",
-      "subtitle": "Kleine Taten, Viertel für Viertel.",
+      "title": "Pilotkapitel 1 · Küste von Manta",
+      "subtitle": "Das erste aktive Gemeinschaftskapitel: Teile echte Aktionen aus jeder Stadt weltweit.",
       "expand": "Karte anzeigen",
       "collapse": "Karte ausblenden",
       "mapLabel": "Karte der Manta-Gemeinschaftsveranstaltungen",
@@ -2430,16 +2430,16 @@ export const translations = {
       "skip": "Tour überspringen",
       "close": "Tour schließen",
       "finish": "Fertig",
-      "step1Title": "Echte Acts von Manta",
-      "step1Body": "Sieh dir die Fotos aus der Community an und wechsle zwischen acht Sprachen.",
-      "step2Title": "Die Küste, Viertel für Viertel",
-      "step2Body": "Die Karte und die Missionen zeigen, wo gute Taten passieren und wie sie sich summieren.",
-      "step3Title": "Beweis, dass Sie",
-      "step3Body": "öffnen können. Jeder Beitrag zeigt seinen SHA-256-Fingerabdruck und öffentliche Walross- und Sui-Datensätze.",
-      "step4Title": "Ein Rekord auf Sui",
-      "step4Body": "Entdecken Sie auf Sui Testnet aufgezeichnete Beweisanker und Tipps.",
-      "step5Title": "Ein Konto, ein Yeti",
-      "step5Body": "Verknüpfen Sie eine Brieftasche, prägen Sie Ihr Soulbound-Abzeichen und teilen Sie nachdenkliche Taten."
+      "step1Title": "Ein globaler Feed für echte Taten",
+      "step1Body": "Entdecke Aktionen für sauberes Wasser und die Umwelt in acht Sprachen. Zum Stöbern brauchst du keine Wallet.",
+      "step2Title": "Pilotkapitel 1 · Ecuador",
+      "step2Body": "Zehn echte Beiträge aus der Gemeinschaft sind in Manta live. Jede Stadt kann dieses Modell übernehmen.",
+      "step3Title": "Nachweise zum Selbstprüfen",
+      "step3Body": "Prüfe den SHA-256-Fingerabdruck, das Walrus-Archiv und den Sui-Testnet-Eintrag jeder Aktion.",
+      "step4Title": "Sui-Register und offene Daten",
+      "step4Body": "Sieh dir das Sui-Testnet-Register an und lade Wirkungsdaten nach Viertel als CSV oder JSON herunter.",
+      "step5Title": "Dein Yeti, deine Sui-Wallet",
+      "step5Body": "Verknüpfe eine Wallet mit Aliasprüfung, präge ein Soulbound-YetiBadge und sende SUI-Trinkgeld."
     },
     "suiLedger": {
       "title": "On-Chain-Hauptbuch",
@@ -2564,9 +2564,9 @@ export const translations = {
     },
     "welcome": {
       "title": "ここから開始",
-      "browse": "Mantaのコミュニティ投稿を8言語で楽しめます。",
-      "join": "サインインして投稿、自動入力、雪の結晶を獲得",
-      "proofs": "セイウチとスイのプルーフを開く",
+      "browse": "世界中の水や街をきれいにする活動を、8言語で見てみましょう",
+      "join": "エクアドルでパイロット第1章が始動。地域の活動を10件公開中",
+      "proofs": "第三者が確認できる証明とSuiの記録を見る",
       "dismiss": "ガイドを閉じる"
     },
     "lightbox": {
@@ -2817,7 +2817,7 @@ export const translations = {
       "captionLabel": "どんなことをしましたか？",
       "captionPlaceholder": "それについて一言…",
       "locationLabel": "場所",
-      "locationPlaceholder": "マンタ、EC",
+      "locationPlaceholder": "都市・海岸・地域（例：東京、リスボン、マンタ）",
       "identityLabel": "Yetiの名前",
       "changeName": "変更",
       "publish": "投稿をシェア",
@@ -2883,8 +2883,8 @@ export const translations = {
       "anonymous": "イエティ"
     },
     "mantaMap": {
-      "title": "Mantaの海岸",
-      "subtitle": "地域ごとに広がる、小さな思いやり。",
+      "title": "パイロット第1章 · マンタ海岸",
+      "subtitle": "最初のコミュニティ章が公開中。世界中のどの街からでも実際の活動を投稿できます。",
       "expand": "地図を表示",
       "collapse": "地図を非表示",
       "mapLabel": "マンタ コミュニティ アクトの地図",
@@ -2921,16 +2921,16 @@ export const translations = {
       "skip": "ツアーをスキップ",
       "close": "ツアーを閉じる",
       "finish": "完了",
-      "step1Title": "マンタの実際の行為",
-      "step1Body": "コミュニティの写真を見て、8つの言語を切り替えてみましょう。",
-      "step2Title": "海岸、近所ごと",
-      "step2Body": "マップとミッションは、善行がどこで行われ、それがどのように加算されるかを示します。",
-      "step3Title": "自分で確かめられる証拠",
-      "step3Body": "を開くことができる証明 すべての投稿には、SHA-256 フィンガープリントと Walrus およびSui の公開記録が表示されます。",
-      "step4Title": "スイの記録",
-      "step4Body": "Sui Testnet に記録されたプルーフ アンカーとヒントを調べてください。",
-      "step5Title": "1 つのアカウント、1 つのイエティ",
-      "step5Body": "ウォレットをリンクし、Soulbound バッジを作成し、思慮深い行為を共有します。"
+      "step1Title": "世界につながる実際の活動フィード",
+      "step1Body": "きれいな水や環境を守る活動を8言語で見られます。閲覧にウォレットは必要ありません。",
+      "step2Title": "パイロット第1章 · エクアドル",
+      "step2Body": "マンタでは地域の実際の投稿を10件公開中。このモデルはどの街でも始められます。",
+      "step3Title": "自分で確かめられる証明",
+      "step3Body": "各活動のSHA-256指紋、Walrusの保存データ、Sui Testnetの記録を検証できます。",
+      "step4Title": "Suiの記録とオープンデータ",
+      "step4Body": "Sui Testnetの台帳を見て、地域ごとの影響データをCSVまたはJSONでダウンロードできます。",
+      "step5Title": "自分のYetiとSuiウォレット",
+      "step5Body": "エイリアス対応の署名検証でウォレットを連携し、譲渡不可のYetiBadgeを発行してSUIで応援できます。"
     },
     "suiLedger": {
       "title": "オンチェーン台帳",
@@ -3055,9 +3055,9 @@ export const translations = {
     },
     "welcome": {
       "title": "여기에서 시작",
-      "browse": "Manta의 선행을 8개 언어로 둘러보세요.",
-      "join": "게시하려면 로그인하고 자동 채우기 및 눈송이 획득",
-      "proofs": "바다코끼리 및 Sui 증명 열기",
+      "browse": "전 세계의 깨끗한 물과 더 나은 도시를 위한 활동을 8개 언어로 살펴보세요",
+      "join": "에콰도르에서 파일럿 1장이 시작됐어요. 커뮤니티 활동 10개가 올라와 있어요",
+      "proofs": "독립적으로 확인할 수 있는 증명과 Sui 기록을 살펴보세요",
       "dismiss": "가이드 닫기"
     },
     "lightbox": {
@@ -3308,7 +3308,7 @@ export const translations = {
       "captionLabel": "어떤 일을 하셨나요?",
       "captionPlaceholder": "이에 대해 몇 마디…",
       "locationLabel": "장소",
-      "locationPlaceholder": "Manta, EC",
+      "locationPlaceholder": "도시, 해변 또는 동네 (예: 도쿄, 리스본, 만타)",
       "identityLabel": "Yeti 이름",
       "changeName": "변경",
       "publish": "게시물 공유",
@@ -3374,8 +3374,8 @@ export const translations = {
       "anonymous": "예티"
     },
     "mantaMap": {
-      "title": "Manta 해안",
-      "subtitle": "동네마다 이어지는 작은 선행.",
+      "title": "파일럿 1장 · 만타 해안",
+      "subtitle": "첫 번째 커뮤니티 장이 열렸어요. 세계 어느 도시에서든 실제 활동을 올릴 수 있어요.",
       "expand": "지도 보기",
       "collapse": "지도 숨기기",
       "mapLabel": "만타 공동체 행위 지도",
@@ -3412,16 +3412,16 @@ export const translations = {
       "skip": "둘러보기 건너뛰기",
       "close": "둘러보기 닫기",
       "finish": "완료",
-      "step1Title": "Manta의 실제 공연",
-      "step1Body": "커뮤니티 사진을 둘러보고 8개 언어를 바꿔 보세요.",
-      "step2Title": "해안, 동네별",
-      "step2Body": "지도와 임무는 선한 행위가 일어나는 곳과 그것이 어떻게 합쳐지는지를 보여줍니다.",
-      "step3Title": "직접 확인할 수 있는 증거",
-      "step3Body": "를 열 수 있다는 증거 모든 게시물에는 SHA-256 지문과 공개 Walrus 및 Sui 기록이 표시됩니다.",
-      "step4Title": "Sui에 대한 기록",
-      "step4Body": "Sui Testnet에 기록된 증거 앵커와 팁을 살펴보세요.",
-      "step5Title": "하나의 계정, 하나의 Yeti",
-      "step5Body": "지갑을 연결하고 Soulbound 배지를 만들고 사려 깊은 활동을 공유하세요."
+      "step1Title": "전 세계 실제 활동 피드",
+      "step1Body": "깨끗한 물과 환경을 위한 활동을 8개 언어로 둘러보세요. 지갑 없이도 볼 수 있어요.",
+      "step2Title": "파일럿 1장 · 에콰도르",
+      "step2Body": "만타의 실제 커뮤니티 게시물 10개가 공개되어 있어요. 어느 도시에서든 이 모델을 시작할 수 있어요.",
+      "step3Title": "직접 확인하는 증명",
+      "step3Body": "각 활동의 SHA-256 지문, Walrus 보관본, Sui Testnet 기록을 확인할 수 있어요.",
+      "step4Title": "Sui 기록과 오픈 데이터",
+      "step4Body": "Sui Testnet 원장을 살펴보고 동네별 영향 데이터를 CSV 또는 JSON으로 내려받으세요.",
+      "step5Title": "나의 Yeti와 Sui 지갑",
+      "step5Body": "주소 별칭을 확인하는 서명 검증으로 지갑을 연결하고, 양도 불가 YetiBadge를 발행하고, SUI로 응원하세요."
     },
     "suiLedger": {
       "title": "온체인 원장",
@@ -3546,9 +3546,9 @@ export const translations = {
     },
     "welcome": {
       "title": "从这里开始",
-      "browse": "用八种语言浏览 Manta 社区善举。",
-      "join": "登录发帖、自动填写并赚取雪花",
-      "proofs": "打开海象和隋样张",
+      "browse": "用 8 种语言浏览全球净水与城市环境行动",
+      "join": "厄瓜多尔试点第一章已上线，已有 10 条社区行动",
+      "proofs": "查看可独立核验的证明和 Sui 记录",
       "dismiss": "关闭指南"
     },
     "lightbox": {
@@ -3799,7 +3799,7 @@ export const translations = {
       "captionLabel": "你做了什么？",
       "captionPlaceholder": "简单说一下...",
       "locationLabel": "地点",
-      "locationPlaceholder": "曼塔，EC",
+      "locationPlaceholder": "城市、海滩或社区（例如：东京、里斯本、曼塔）",
       "identityLabel": "Yeti 名称",
       "changeName": "更改",
       "publish": "分享帖子",
@@ -3865,8 +3865,8 @@ export const translations = {
       "anonymous": "Yeti"
     },
     "mantaMap": {
-      "title": "Manta 海岸",
-      "subtitle": "从一个街区开始，让善意不断延伸。",
+      "title": "试点第一章 · 曼塔海岸",
+      "subtitle": "首个社区章节已上线，世界各地的城市都可以发布真实行动。",
       "expand": "显示地图",
       "collapse": "隐藏地图",
       "mapLabel": "Manta 社区行为地图",
@@ -3903,16 +3903,16 @@ export const translations = {
       "skip": "跳过游览",
       "close": "关闭游览",
       "finish": "完成",
-      "step1Title": "Manta",
-      "step1Body": "浏览社区照片，并在八种语言之间切换。",
-      "step2Title": "海岸，一个街区一个街区",
-      "step2Body": "地图和任务显示了善行发生的地点以及它们如何累积起来。",
-      "step3Title": "证明您可以打开",
-      "step3Body": "每个帖子都会显示其SHA-256指纹以及公开的Walrus和Sui记录。",
-      "step4Title": "隋A记录",
-      "step4Body": "探索 Sui Testnet 上记录的证明锚点和提示。",
-      "step5Title": "一个帐户，一个 Yeti",
-      "step5Body": "链接钱包，铸造您的 Soulbound 徽章，并分享贴心的行为。"
+      "step1Title": "面向全球的真实行动动态",
+      "step1Body": "用 8 种语言浏览净水和环境保护行动。浏览内容无需连接钱包。",
+      "step2Title": "试点第一章 · 厄瓜多尔",
+      "step2Body": "曼塔已有 10 条真实社区动态，任何城市都可以采用这一模式。",
+      "step3Title": "可自行核验的证明",
+      "step3Body": "核验每项行动的 SHA-256 指纹、Walrus 存档和 Sui Testnet 记录。",
+      "step4Title": "Sui 记录与开放数据",
+      "step4Body": "查看 Sui Testnet 账本，并以 CSV 或 JSON 下载各社区的影响数据。",
+      "step5Title": "你的 Yeti 与 Sui 钱包",
+      "step5Body": "通过支持地址别名的签名验证关联钱包，铸造不可转让的 YetiBadge，并发送 SUI 小费。"
     },
     "suiLedger": {
       "title": "链上账本",
