@@ -1,27 +1,28 @@
-# YetiPure 3-Minute Demo Recording Guide
+# YetiPure 3:30-Minute Demo Recording Guide
 
 ## Recording setup
 
-- Open the production app at [YetiPure](https://samuelcampozano.github.io/THE-YETI-app/) in a clean browser window.
-- Use the [guided tour](https://samuelcampozano.github.io/THE-YETI-app/?tour=1) only if you need an on-screen prompt; dismiss it before recording the main flow.
+- Open the [live YetiPure app](https://samuelcampozano.github.io/THE-YETI-app/) in a clean browser window. The guided tour is available at [the judge-tour URL](https://samuelcampozano.github.io/THE-YETI-app/?tour=1).
+- Start with the 34-second 16:9 global launch reel at `promo-video/out/yetipure-promo-global-16x9-music.mp4`. This is a local production export; include it in the final video edit.
 - Set the browser to 1440 × 900 or 1280 × 800. Keep the cursor clear of text and pause briefly after each click so animations finish.
 - Do not show account email addresses, wallet recovery material, or browser developer tools.
-- Test the proof modal, ledger and export buttons before recording. Walrus and Sui use Testnet, so mention that the public network artifacts may expire or be reset.
+- Check the proof modal, ledger, and export buttons before recording. Walrus and Sui use Testnet, so public artifacts may expire or be reset.
 
 ## Timed shot list
 
 | Time | Screen and action | Short narration |
 | --- | --- | --- |
-| 0:00–0:25 | Start at the live feed. Show the act count and switch ES to EN. | “YetiPure makes everyday care for Manta visible. People can browse the community feed in four languages.” |
-| 0:25–0:55 | Open the coast map, tap a populated neighborhood, clear the filter, then point to the mission totals. | “The map connects each act to a neighborhood, and the mission strip summarizes the kinds of care people contribute.” |
-| 0:55–1:40 | Open a card's proof details. Run **Verify Cryptographic Proof** and show all three results; open the Walrus and Suiscan links if time permits. | “The browser fetches the archived proof, recomputes its SHA-256 fingerprint, and checks the successful Sui transaction and emitted event.” |
-| 1:40–2:20 | Open the On-Chain Ledger, show the live counters, switch to Open Impact Data, and download CSV or JSON. | “The ledger reads Testnet through GraphQL. The public dataset can be inspected or reused as a CSV or JSON export.” |
-| 2:20–3:00 | Briefly show wallet linking and the YetiBadge in the profile, then return to the feed. | “Wallet linking checks address aliases on-network. YetiPure brings local actions, verifiable records, and the community together.” |
+| 0:00–0:34 | Play the global launch reel. | “YetiPure gives people a simple way to share care for clean water and the places we call home—and lets anyone check the proof.” |
+| 0:34–1:00 | Open the live feed. Show Pilot Chapter #1 and switch languages. | “The first live chapter is on the Manta Coast in Ecuador. The feed is open to everyone, in eight languages, and the same idea can start in any city.” |
+| 1:00–1:35 | Open the impact map, select a neighborhood pin, clear the filter, and show the missions. | “Here, each post connects to a real neighborhood. A local chapter makes the actions easy to see and gives another community a model to follow.” |
+| 1:35–2:15 | Open a post’s Proof Details and run **Verify Cryptographic Proof**. Show the Walrus record and Sui transaction links. | “The browser checks the archived record, recomputes its fingerprint, and confirms the matching Sui transaction. Anyone can inspect the same evidence.” |
+| 2:15–2:50 | Open the On-Chain Ledger, then Open Impact Data. Download CSV or JSON. | “The ledger reads live from Sui Testnet. The public impact data can be downloaded and reused.” |
+| 2:50–3:30 | Show wallet linking, the YetiBadge, and SUI tips, then return to the global feed. | “Sui adds portable community badges and direct tips. We began with one chapter in Ecuador; the goal is to make verified local action easy to join everywhere.” |
 
 ## Final preflight
 
-- Confirm the feed shows ten Manta posts and the ledger reports ten anchored proofs.
-- Open one post's proof modal and wait for the verifier receipt to finish before capturing it.
-- Make sure the public dataset download starts and the file contains proof, Walrus, and Sui identifiers.
-- Close wallet prompts before the final shot; do not submit a transaction while recording unless you intend to use Testnet gas.
-- Keep the final frame on the live feed with the [guided tour link](https://samuelcampozano.github.io/THE-YETI-app/?tour=1) available in the description.
+- Confirm the live feed shows the ten Pilot Chapter #1 acts and the ledger reports ten anchored proofs.
+- Open one post’s proof modal and wait for all three verification checks to finish.
+- Confirm the public dataset download contains proof, Walrus, and Sui identifiers.
+- Close wallet prompts before the final shot. Do not submit a transaction while recording unless you intend to use Testnet gas.
+- End on the live feed and include the [guided tour link](https://samuelcampozano.github.io/THE-YETI-app/?tour=1) in the video description.

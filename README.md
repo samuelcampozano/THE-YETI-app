@@ -2,21 +2,42 @@
 
 [![Live site](https://img.shields.io/badge/Visit-YetiPure-0EA5E9?style=flat-square)](https://samuelcampozano.github.io/THE-YETI-app/)
 [![Sui Testnet](https://img.shields.io/badge/Sui_Testnet-10%2F10_anchors-6B8E23?style=flat-square)](docs/CLAY_HACKATHON_SUBMISSION.md#proof-of-purity-anchors)
-[![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20ES%20%7C%20FR%20%7C%20PT%20%7C%20DE%20%7C%20JA%20%7C%20KO%20%7C%20ZH-38BDF8?style=flat-square)](https://samuelcampozano.github.io/THE-YETI-app/)
+[![Languages](https://img.shields.io/badge/Languages-8-38BDF8?style=flat-square)](https://samuelcampozano.github.io/THE-YETI-app/)
 
-A real-time community feed for small acts that keep water, streets, and coastlines pure. Share a photo, leave a little good behind, and cheer on the Yetis doing the same. Take the [60-second guided tour](https://samuelcampozano.github.io/THE-YETI-app/?tour=1).
+**YetiPure is a global community platform for sharing and verifying real-world acts that protect clean water and the environment.** Anyone can browse the feed without a wallet, then share a local action—from a river cleanup to a reusable bottle refill—and let others see its proof on Sui and Walrus.
+
+The live feed is **Pilot Chapter #1 · Manta Coast, Ecuador**: ten community acts and 23 comments showing how a chapter can take root in one place and be repeated in any city. [Take the guided tour](https://samuelcampozano.github.io/THE-YETI-app/?tour=1).
 
 ## Live app
 
 | Community feed | On-chain proof ledger | Mobile feed |
 | --- | --- | --- |
-| ![YetiPure desktop community feed](docs/screenshots/desktop-feed.png) | ![YetiPure Sui Testnet proof ledger](docs/screenshots/onchain-ledger.png) | ![YetiPure mobile community feed](docs/screenshots/mobile-feed.png) |
+| ![YetiPure global community feed](docs/screenshots/desktop-feed.png) | ![YetiPure Sui Testnet proof ledger](docs/screenshots/onchain-ledger.png) | ![YetiPure community feed on mobile](docs/screenshots/mobile-feed.png) |
 
-Browse the [Manta coast impact map](https://samuelcampozano.github.io/THE-YETI-app/) and inspect all ten [Sui Testnet proof anchors](docs/CLAY_HACKATHON_SUBMISSION.md#proof-of-purity-anchors).
+Explore the [Pilot Chapter #1 impact map](https://samuelcampozano.github.io/THE-YETI-app/) and inspect the ten [Sui Testnet proof anchors](docs/CLAY_HACKATHON_SUBMISSION.md#proof-of-purity-anchors).
 
-## Verify and reuse the public data
+## Proof people can check
 
-Every post's Proof Details view can independently verify its Walrus archive, SHA-256 fingerprint, and Sui Testnet anchor in the browser. The On-Chain Ledger also includes an open civic data view with neighborhood and category summaries and downloadable JSON or CSV records.
+Each act has a deterministic SHA-256 fingerprint. Its public proof record is archived on Walrus, and its digest is anchored in a Sui Move transaction. In the Proof Details view, visitors can independently fetch the Walrus record, recompute the fingerprint in their browser, and confirm the Sui transaction and event through Testnet GraphQL.
+
+The On-Chain Ledger reads the shared PurityRegistry and recent events live. Its Open Impact Data view summarizes neighborhood and action categories, with CSV and JSON downloads for reuse.
+
+## Global mission, local chapters
+
+YetiPure turns Lofi the Yeti’s clean-water and environmental mission into a public record of community action. Manta is the first live chapter, not a geographic limit: the same feed, proof flow, and chapter model can support people protecting waterways and neighborhoods anywhere.
+
+The interface supports English (EN), Spanish (ES), French (FR), Portuguese (PT), German (DE), Japanese (JA), Korean (KO), and Simplified Chinese (ZH). Browsing is open without a wallet; an account is needed to post and take account actions.
+
+## Sui and Walrus architecture
+
+- **Sui Move 2024:** a soulbound YetiBadge, proof anchoring, and peer-to-peer SUI tips.
+- **Modern Sui reads:** `SuiGrpcClient` and `SuiGraphQLClient`; app reads do not use legacy JSON-RPC APIs.
+- **Alias-aware wallet linking:** signatures are checked against the network with `checkAddressAliases: true`.
+- **Walrus Testnet:** public proof documents accompany the feed’s blob IDs and Sui transaction digests.
+- **Supabase:** Auth, persistent Yeti profiles, PostgreSQL, Storage, Row Level Security, and Realtime.
+- **Open civic data:** verified public proof metadata is downloadable as CSV or JSON.
+
+This public showcase uses Sui and Walrus Testnets. Testnet objects and blobs may expire or be reset; they demonstrate the integration and are not permanent production records. The package ID, registry ID, transaction links, and all ten pilot anchors are listed in the [CLAY submission kit](docs/CLAY_HACKATHON_SUBMISSION.md).
 
 ## Run locally
 
@@ -26,46 +47,20 @@ cp .env.local.example .env.local
 npm run dev
 ```
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. The public feed can be browsed without a Sui wallet. Supabase email authentication is required for posting and account actions.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. Never commit local environment files, service-role keys, or wallet keystores.
 
-## Product architecture
+## Content safety and operating cost
 
-- **Supabase:** Auth, Yeti profiles, PostgreSQL feed and comments, photo Storage, and Realtime updates.
-- **Sui:** Wallet Standard and optional Enoki wallets, dApp Kit React, gRPC app reads, and a live GraphQL proof ledger. Wallet linking checks address aliases on-network with `checkAddressAliases: true`.
-- **Proof records:** All ten Manta acts have deterministic SHA-256 fingerprints, public Walrus proof blobs, and successful Sui Testnet anchor transactions.
-- **Independent verification:** Browser-side Web Crypto and Sui GraphQL checks compare each feed record with its Walrus proof and emitted on-chain anchor event.
-- **Open data:** Export the public feed's proof metadata, neighborhood coverage, and category totals as JSON or CSV.
-- **Manta coast map:** A lightweight SVG maps live acts to local neighborhoods without map tiles or third-party tracking.
-- **PWA and presence:** A scoped service worker keeps the app shell available offline while fetching live content from the network; Realtime Presence shows connected visitors without storing presence rows.
-- **Move:** `move/yetipure/` contains the YetiBadge, proof anchor, and tip package. The published Testnet package and registry identifiers are listed in [`docs/CLAY_HACKATHON_SUBMISSION.md`](docs/CLAY_HACKATHON_SUBMISSION.md).
-- **Language:** The consumer UI supports eight global languages: English (EN), Spanish (ES), French (FR), Portuguese (PT), German (DE), Japanese (JA), Korean (KO), and Simplified Chinese (ZH).
-
-The Sui wallet and proof architecture, including verified API references and the post-quantum alias model, is described in [`docs/SUI_POST_QUANTUM_ARCHITECTURE.md`](docs/SUI_POST_QUANTUM_ARCHITECTURE.md) and [`docs/SUI_2026_DEV_NOTES.md`](docs/SUI_2026_DEV_NOTES.md).
-
-## Content review and AI usage
-
-New post and comment requests are routed through Supabase Edge Functions. Cerebras moderation and translation require the `CEREBRAS_API_KEY` Edge Function secret; check the live secret configuration before describing provider-backed moderation as active. Postgres quota and RLS protections remain server-side. The implementation and budget notes are in [`docs/CEREBRAS_CASE_STUDY.md`](docs/CEREBRAS_CASE_STUDY.md).
-
-## Sui Testnet and Walrus Testnet
-
-Install the Testnet toolchain with `suiup install sui@testnet`, run `sui move test` from `move/yetipure/`, and use the scripts under `scripts/` to publish and verify. Never place a Sui keystore or private key in this repository. Testnet objects and Walrus Testnet blobs are public, temporary development artifacts; do not treat them as permanent production records.
-
-The ready-to-copy CLAY submission fields, live Testnet identifiers, proof links, and demo outline are in [`docs/CLAY_HACKATHON_SUBMISSION.md`](docs/CLAY_HACKATHON_SUBMISSION.md). Run the live verifier before recording a submission demo.
+Authenticated post and comment writes pass through server-side validation, quotas, and database policies. The current deterministic mode does not call Cerebras and costs `$0.00` in model usage; it applies text and media checks but does not semantically classify images or translate user content. Cerebras-backed moderation and translation are optional and require a server-side Edge Function secret. The implementation and mode details are in [`docs/CEREBRAS_CASE_STUDY.md`](docs/CEREBRAS_CASE_STUDY.md).
 
 ## Checks
 
 ```sh
+npm run check:secrets
 npx tsc --noEmit
 npm run build
 node scripts/verify-full-experience-e2e.mjs
+node scripts/verify-docs-links.mjs
 ```
 
-The live verification suite checks the public feed, the ten Sui anchors, the Walrus records, the map, GraphQL ledger, and guided tour. Its temporary authenticated writes are cleaned up. Deterministic mode does not call Cerebras. Do not run scripts that publish, upload, or send transactions unless those side effects are intended.
-
-Check README and submission links with `node scripts/verify-docs-links.mjs`. See the [3-minute demo recording guide](docs/DEMO_RECORDING_GUIDE.md) for the on-screen walkthrough.
-
-## Docker
-
-```sh
-docker compose --env-file .env.local up -d --build
-```
+The verification suite checks the public feed, Walrus records, Sui anchors, impact map, GraphQL ledger, and guided tour. Its temporary authenticated writes are cleaned up. See the [3:30-minute demo guide](docs/DEMO_RECORDING_GUIDE.md) and the [CLAY Hackathon submission kit](docs/CLAY_HACKATHON_SUBMISSION.md).
